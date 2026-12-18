@@ -1,6 +1,9 @@
-import { ROOM_PLAN, AREAS, TRASH_POOL, ELITE_POOL } from '../core/constants.js';
+import {
+  ROOM_PLAN, AREAS, TRASH_POOL, ELITE_POOL, TRASH_POOL_EARLY, ELITE_POOL_EARLY, CYCLE_CONFIG,
+} from '../core/constants.js';
 import skills from '../config/skills.json';
 import items from '../config/items.json';
+import weapons from '../config/weapons.json';
 
 export const DIFFICULTY = [
   { hp: 0.8, atk: 0.7 },
@@ -11,19 +14,46 @@ export const DIFFICULTY = [
 ];
 
 export class RunManager {
-  constructor() {
+  constructor(opts = {}) {
+    this.cycle = opts.cycle || 1;
+    this.cfg = CYCLE_CONFIG[Math.max(0, Math.min(7, this.cycle - 1))];
     this.rooms = this._buildRooms();
     this.roomIndex = 0;
     this.passiveSkill = this._rollSkill();
     this.specialBullet = 'normal';
     this.specialAmmo = 0;
     this.unlockedBullets = ['normal'];
+    this.weapon = opts.weapon || this.cfg.weapon || 'pistol';
     this.gold = 0;
+    this.goldMult = 1;
+    this.ammoSaver = 0;
     this.inventory = [];
     this.poems = 0;
     this.startTime = performance.now();
     this.identityRevealed = false;
     this.chestAreas = new Set();   // 已出现隐藏宝箱的子区域
+
+    // 从存档点恢复（周目 2-8 死亡复活）
+    const r = opts.restore;
+    if (r) {
+      this.roomIndex = Math.min(r.roomIndex ?? 0, this.rooms.length - 1);
+      for (let i = 0; i < this.roomIndex; i++) this.rooms[i].cleared = true;
+      this.gold = r.gold || 0;
+      (r.items || []).forEach(id => {
+        const def = getItemById(id);
+        if (def && this.inventory.length < 3) this.inventory.push(def);
+      });
+      if (r.skill) {
+        const sk = getSkillById(r.skill);
+        if (sk) this.passiveSkill = sk;
+      }
+      this.unlockedBullets = r.unlockedBullets || ['normal'];
+      this.specialBullet = r.specialBullet || 'normal';
+      this.specialAmmo = r.specialAmmo || 0;
+      if (r.weapon) this.weapon = r.weapon;
+      this.poems = r.poems || 0;
+      this.identityRevealed = !!r.identityRevealed;
+    }
   }
 
   _rollSkill() {
@@ -34,6 +64,13 @@ export class RunManager {
   // 每局在子区域内部打乱非 BOSS 房间顺序，BOSS 位置固定
   _buildRooms() {
     const rooms = ROOM_PLAN.map(r => ({ ...r, cleared: false }));
+    // 六周目 / 七周目：在最终 BOSS 前插入「一生分水岭」
+    if (this.cycle >= 6 && this.cycle <= 7) {
+      const finalIdx = rooms.findIndex(r => r.type === 'finalBoss');
+      if (finalIdx >= 0) {
+        rooms.splice(finalIdx, 0, { area: 4, type: 'stageBoss', boss: 'divide', cleared: false });
+      }
+    }
     let i = 0;
     while (i < rooms.length) {
       const area = rooms[i].area;
@@ -54,6 +91,14 @@ export class RunManager {
       idxs.forEach((k, n) => { rooms[k] = shuffled[n]; });
       i = j;
     }
+    // 特殊楼层变体：黑暗层 / 挑战层 / 宝箱层（每个战斗房随机）
+    rooms.forEach((room, idx) => {
+      if (room.type !== 'battle' || idx === 0) return;
+      const roll = Math.random();
+      if (roll < 0.14) room.variant = 'dark';
+      else if (roll < 0.26) room.variant = 'challenge';
+      else if (roll < 0.36) room.variant = 'treasure';
+    });
     return rooms;
   }
 
@@ -69,14 +114,25 @@ export class RunManager {
   // 生成房间里的怪物列表
   buildEnemies(room) {
     const diff = DIFFICULTY[room.area];
+    const density = this.cfg.density ?? 1;
+    // 宝箱层：无怪，全是宝箱与陷阱
+    if (room.variant === 'treasure') return { list: [], diff };
     const list = [];
-    const trashCount = room.trash || 0;
-    for (let i = 0; i < trashCount; i++) {
-      list.push(TRASH_POOL[Math.floor(Math.random() * TRASH_POOL.length)]);
+    const early = room.area <= 1;
+    const tPool = early ? TRASH_POOL_EARLY : TRASH_POOL;
+    const ePool = early ? ELITE_POOL_EARLY : ELITE_POOL;
+    let trashCount = Math.max(0, Math.round((room.trash || 0) * density));
+    let eliteCount = Math.max(0, Math.round((room.elite || 0) * density));
+    if (room.variant === 'challenge') {
+      // 挑战层：全是精英怪
+      trashCount = 0;
+      eliteCount = Math.max(eliteCount, 2 + Math.floor(room.area / 2));
     }
-    const eliteCount = room.elite || 0;
+    for (let i = 0; i < trashCount; i++) {
+      list.push(tPool[Math.floor(Math.random() * tPool.length)]);
+    }
     for (let i = 0; i < eliteCount; i++) {
-      list.push(ELITE_POOL[Math.floor(Math.random() * ELITE_POOL.length)]);
+      list.push(ePool[Math.floor(Math.random() * ePool.length)]);
     }
     return { list, diff };
   }
@@ -96,18 +152,22 @@ export class RunManager {
   }
 
   addGold(n) {
-    this.gold += n;
+    this.gold += Math.round(n * (this.goldMult || 1));
   }
 
   snapshot() {
     return {
       items: this.inventory.map(i => i.id),
       gold: this.gold,
-      skill: this.passiveSkill,
+      skill: this.passiveSkill?.id || null,
       specialBullet: this.specialBullet,
       specialAmmo: this.specialAmmo,
       unlockedBullets: [...this.unlockedBullets],
+      weapon: this.weapon,
       roomIndex: this.roomIndex,
+      poems: this.poems,
+      identityRevealed: this.identityRevealed,
+      cycle: this.cycle,
     };
   }
 }
@@ -122,4 +182,12 @@ export function getSkillById(id) {
 
 export function getBulletById(id) {
   return skills.bullets.find(b => b.id === id) || skills.bullets[0];
+}
+
+export function getWeaponById(id) {
+  return weapons.find(w => w.id === id) || weapons[0];
+}
+
+export function getUnlockedWeapons(maxCycle) {
+  return weapons.filter(w => w.unlockCycle <= (maxCycle || 1));
 }

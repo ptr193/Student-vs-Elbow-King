@@ -931,6 +931,7 @@ export function generateAllTextures(scene) {
   const npcColors = {
     silent: '#adb5bd', trader: '#ffd43b', top_student: '#74c0fc',
     bystander: '#ced4da', watchman: '#8ce99a',
+    wife: '#e599f7', chaser: '#e03131',
   };
   Object.entries(npcColors).forEach(([id, color]) => {
     add(scene, 'npc_' + id, drawNpcHi(color));
@@ -940,6 +941,23 @@ export function generateAllTextures(scene) {
   Object.keys(ROOM_THEMES).forEach(k => {
     add(scene, 'bg_' + k, drawRoomBgHi(k));
   });
+
+  // 黑暗层遮罩（特殊楼层 / 黑暗周目）
+  add(scene, 'fx_darkness', drawDarkness());
+}
+
+// 黑暗层：中心一圈可见，四周漆黑
+function drawDarkness() {
+  const c = document.createElement('canvas');
+  c.width = 1280; c.height = 720;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(640, 360, 110, 640, 360, 420);
+  g.addColorStop(0, 'rgba(5,6,12,0)');
+  g.addColorStop(0.55, 'rgba(5,6,12,0.35)');
+  g.addColorStop(1, 'rgba(5,6,12,0.94)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 1280, 720);
+  return c;
 }
 
 function drawSlot(filled) {

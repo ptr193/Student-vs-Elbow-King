@@ -52,6 +52,18 @@ export class SettingsScene extends Phaser.Scene {
     addToggleRow('粒子效果', 'particles', '全部', '简化');
     addSliderRow('摇杆大小', 'joystickSize', v => Math.round(v * 100) + '%', 0.1, 0.8, 1.2);
 
+    // 语言切换（中文 / English）
+    {
+      const y = rowY();
+      this.add.text(240, y, '语言 / Language', textStyle(22, '#dee2e6')).setOrigin(0, 0.5);
+      const langVal = this.add.text(830, y, this.settings.lang === 'en' ? 'English' : '中文', textStyle(20, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+      addButton(this, 960, y, 120, 44, '切换', () => {
+        this.settings.lang = this.settings.lang === 'en' ? 'zh' : 'en';
+        langVal.setText(this.settings.lang === 'en' ? 'English' : '中文');
+        saveSettings(this.settings);
+      }, { fontSize: 18, variant: 'k_btn_grey' });
+    }
+
     this._refreshSliders();
 
     addButton(this, 100, H - 46, 140, 44, '返回', () => this.scene.start('Menu'), { fontSize: 18 });

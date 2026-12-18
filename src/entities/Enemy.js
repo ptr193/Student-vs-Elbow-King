@@ -28,6 +28,10 @@ export class Enemy {
     this.damageMult = opts.damageMult || 1;
     this.attackMult = opts.attackMult || 1;
     this.goldMult = opts.goldMult || 1;
+    // 黑影等特殊敌人的攻击力
+    this.damage = opts.damage ?? 1;
+    this._punctAlt = false;
+    this._drawerOpenUntil = 0;
 
     // 高精度像素画精灵 + 动画状态
     this._texBase = `enemy_${id}`;
@@ -56,6 +60,11 @@ export class Enemy {
     }
   }
 
+  _fire(now, dx, dy, opts = {}) {
+    this._attackUntil = now + 220;
+    this.scene.spawnEnemyBullet(this.x, this.y, dx, dy, { damage: this.damage, ...opts });
+  }
+
   update(dt, now, player) {
     if (this.dead) return;
     const dx = player.x - this.x;
@@ -66,6 +75,10 @@ export class Enemy {
     let speed = this.speed;
     if (now < this.speedBoostUntil) speed *= 1.35;
     if (this.scene.isSlowed && this.scene.isSlowed(this.x, this.y)) speed *= 0.5;
+    // 沙漏等道具：全场敌人减速
+    if (this.scene.enemySlowUntil && now < this.scene.enemySlowUntil) speed *= 0.5;
+    // 玩家被动「压迫」：附近敌人减速
+    if (player.slowAura && dist < 170) speed *= player.slowAura;
     if (now < (this.stunUntil || 0)) speed = 0;
 
     switch (this.def.attack) {
@@ -79,8 +92,7 @@ export class Enemy {
         this.y += mvy * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
-          this._attackUntil = now + 190;
-          this.scene.spawnEnemyBullet(this.x, this.y, nx, ny, { speed: 330, texture: 'bullet_ink', size: 22, damage: 1 });
+          this._fire(now, nx, ny, { speed: 330, texture: 'bullet_ink', size: 22 });
         }
         break;
       }
@@ -91,8 +103,7 @@ export class Enemy {
         this.y += ny * speed * rush * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
-          this._attackUntil = now + 190;
-          this.scene.spawnEnemyBullet(this.x, this.y, nx, ny, { speed: 430, texture: 'bullet_enemy', size: 24, damage: 1 });
+          this._fire(now, nx, ny, { speed: 430, texture: 'bullet_enemy', size: 24 });
         }
         break;
       }
@@ -112,8 +123,38 @@ export class Enemy {
         this.y += Math.sin(a) * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
-          this._attackUntil = now + 190;
           this.diveUntil = now + 420;
+          this._attackUntil = now + 300;
+        }
+        break;
+      }
+      case 'shred_trail': {
+        // 碎纸机：缓慢推进，身后留下减速纸屑带
+        this.x += nx * speed * dt;
+        this.y += ny * speed * dt;
+        if (now >= this.nextAttackAt) {
+          this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this._attackUntil = now + 200;
+          this.scene.slowZones.push({ x: this.x, y: this.y, r: 46, until: now + 3200 });
+        }
+        break;
+      }
+      case 'punct_shot': {
+        // 标点兵：保持中距离，交替发射逗号（减速）与句号（定身）
+        let mvx = 0, mvy = 0;
+        if (dist < 200) { mvx = -nx; mvy = -ny; }
+        else if (dist > 300) { mvx = nx; mvy = ny; }
+        else { mvx = -ny * 0.6; mvy = nx * 0.6; }
+        this.x += mvx * speed * dt;
+        this.y += mvy * speed * dt;
+        if (now >= this.nextAttackAt) {
+          this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this._punctAlt = !this._punctAlt;
+          if (this._punctAlt) {
+            this._fire(now, nx, ny, { speed: 320, texture: 'bullet_punct_comma', size: 24, slowMs: 1500 });
+          } else {
+            this._fire(now, nx, ny, { speed: 380, texture: 'bullet_punct_period', size: 24, stunMs: 800 });
+          }
         }
         break;
       }
@@ -140,7 +181,7 @@ export class Enemy {
         break;
       }
       case 'mimic': {
-        // 回声：模仿玩家移动方向追击
+        // 回声 / 黑影：模仿玩家移动方向追击
         const mv = this.scene.lastMoveDir || { x: nx, y: ny };
         const tx = player.x - mv.x * 160;
         const ty = player.y - mv.y * 160;
@@ -151,8 +192,7 @@ export class Enemy {
         this.y += (my / ml) * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
-          this._attackUntil = now + 190;
-          this.scene.spawnEnemyBullet(this.x, this.y, nx, ny, { speed: 380, texture: 'bullet_player', size: 22, damage: 1 });
+          this._fire(now, nx, ny, { speed: 380, texture: 'bullet_player', size: 22 });
         }
         break;
       }
@@ -166,14 +206,46 @@ export class Enemy {
         this.y += mvy * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
-          this._attackUntil = now + 190;
+          this._attackUntil = now + 320;
           const base = Math.atan2(ny, nx);
           for (let i = -2; i <= 2; i++) {
             const a = base + i * 0.22;
-            this.scene.spawnEnemyBullet(this.x, this.y, Math.cos(a), Math.sin(a), {
-              speed: 300, texture: 'bullet_enemy', size: 22, damage: 1,
-            });
+            this._fire(now, Math.cos(a), Math.sin(a), { speed: 300, texture: 'bullet_enemy', size: 22 });
           }
+        }
+        break;
+      }
+      case 'perfect_beam': {
+        // 满分者：极速绕行，发射全屏直线光束（有预警）
+        const strafe = dist < 260 ? -1 : 1;
+        const a = Math.atan2(ny, nx) + strafe * 0.55;
+        this.x += Math.cos(a) * speed * dt;
+        this.y += Math.sin(a) * speed * dt;
+        if (now >= this.nextAttackAt) {
+          this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this._attackUntil = now + 500;
+          const len = 1400;
+          this.scene.addZone({
+            type: 'line', x1: this.x, y1: this.y,
+            x2: this.x + nx * len, y2: this.y + ny * len,
+            w: 18, color: 0xffd43b, damage: this.damage,
+            telegraphUntil: now + 650, until: now + 950, tickMs: 9999,
+          });
+          this.scene.audio?.chargeWarn();
+        }
+        break;
+      }
+      case 'cabinet_spawn': {
+        // 档案柜：缓慢推进，打开抽屉放出杂兵
+        this.x += nx * speed * dt;
+        this.y += ny * speed * dt;
+        if (now >= this.nextAttackAt) {
+          this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this._attackUntil = now + 600;
+          const spawnId = Math.random() < 0.5 ? 'paperling' : 'inkdrop';
+          const sx = Math.max(PLAY.x + 40, Math.min(PLAY.x + PLAY.w - 40, this.x + (Math.random() - 0.5) * 90));
+          const sy = Math.max(PLAY.y + 40, Math.min(PLAY.y + PLAY.h - 40, this.y + (Math.random() - 0.5) * 90));
+          this.scene.spawnMinion(spawnId, sx, sy);
         }
         break;
       }
@@ -239,6 +311,8 @@ export class Enemy {
 
   takeHit(dmg, now, kx = 0, ky = 0) {
     if (this.dead) return;
+    // 档案柜护甲：受到的伤害减半（至少 1）
+    if (this.def.armor && dmg > 1) dmg = Math.max(1, Math.ceil(dmg * 0.5));
     this.hp -= dmg;
     this.flashUntil = now + 100;
     this._hitUntil = now + 130;
@@ -265,21 +339,28 @@ export class Enemy {
     }
   }
 
-  // 死亡动画：闪白放大旋转淡出
+  // 死亡动画：切换死亡帧（裂痕 + 灰暗）→ 放大旋转淡出
   playDeath() {
     if (this._dying) return;
     this._dying = true;
     this.hpBar?.destroy(); this.hpBar = null;
     this.hpBarBg?.destroy(); this.hpBarBg = null;
     if (!this.sprite) return;
+    const deadKey = this._texBase + '_dead';
+    if (this.scene.textures.exists(deadKey)) {
+      this.sprite.setTexture(deadKey);
+      const src = this.scene.textures.get(deadKey).getSourceImage();
+      this.sprite.setDisplaySize(src.width, src.height);
+    }
     this.sprite.clearTint();
+    this.sprite.setRotation(0);
     this.scene.tweens.add({
       targets: this.sprite,
-      scaleX: this._baseSX * 1.35,
-      scaleY: this._baseSY * 1.35,
+      scaleX: this.sprite.scaleX * 1.35,
+      scaleY: this.sprite.scaleY * 1.35,
       angle: this._flip ? -30 : 30,
       alpha: 0,
-      duration: 200,
+      duration: 220,
       ease: 'Cubic.easeOut',
       onComplete: () => this.destroy(),
     });

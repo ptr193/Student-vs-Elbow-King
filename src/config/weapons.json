@@ -1,0 +1,26 @@
+[
+  {
+    "id": "pistol", "name": "单发手枪", "tier": "普通", "unlockCycle": 1,
+    "desc": "稳定单发，自动瞄准最近敌人",
+    "cd": 180, "damage": 1, "count": 1, "spread": 0, "pierce": 0,
+    "speed": 780, "size": 26, "texture": "bullet_player", "color": "#ffd43b"
+  },
+  {
+    "id": "shotgun", "name": "散弹枪", "tier": "稀有", "unlockCycle": 2,
+    "desc": "一次射出 3 发扇形弹幕，近距离威力惊人",
+    "cd": 460, "damage": 1, "count": 3, "spread": 0.2, "pierce": 0,
+    "speed": 720, "size": 24, "texture": "bullet_player", "color": "#ffa94d"
+  },
+  {
+    "id": "machine", "name": "连射枪", "tier": "稀有", "unlockCycle": 4,
+    "desc": "极高射速，弹道轻微散射",
+    "cd": 110, "damage": 1, "count": 1, "spread": 0.07, "pierce": 0,
+    "speed": 820, "size": 24, "texture": "bullet_player", "color": "#74c0fc"
+  },
+  {
+    "id": "charge", "name": "蓄力炮", "tier": "史诗", "unlockCycle": 6,
+    "desc": "蓄力重击，伤害 2 并穿透 1 个敌人",
+    "cd": 520, "damage": 2, "count": 1, "spread": 0, "pierce": 1,
+    "speed": 900, "size": 34, "texture": "bullet_heavy", "color": "#cc5de8"
+  }
+]

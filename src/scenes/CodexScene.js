@@ -2,11 +2,14 @@ import Phaser from 'phaser';
 import { W, H, ENEMY_DEFS, BOSS_INFO } from '../core/constants.js';
 import { addButton, textStyle } from '../core/ui.js';
 import { loadMeta } from '../core/save.js';
+import { t } from '../core/i18n.js';
 import npcs from '../data/npcs.json';
 import items from '../config/items.json';
 
-const ENEMY_IDS = ['paperling', 'redmarker', 'inkdrop', 'paperplane', 'bellringer', 'stackpile', 'echo', 'corrector'];
-const BOSS_IDS = ['reader', 'timer', 'chalkboard', 'ranking', 'bulletin', 'tribunal', 'zjw'];
+const ENEMY_IDS = ['paperling', 'redmarker', 'inkdrop', 'paperplane', 'shredder', 'punctuator',
+  'bellringer', 'stackpile', 'echo', 'corrector', 'perfect', 'cabinet'];
+const BOSS_IDS = ['reader', 'timer', 'chalkboard', 'ranking', 'bulletin', 'tribunal', 'zjw',
+  'overseer', 'broadcast', 'divide'];
 
 export class CodexScene extends Phaser.Scene {
   constructor() { super('Codex'); }
@@ -14,28 +17,26 @@ export class CodexScene extends Phaser.Scene {
   create() {
     const meta = loadMeta();
     this.add.rectangle(W / 2, H / 2, W, H, 0x0a0c14);
-    this.add.text(W / 2, 48, '图 鉴', textStyle(40, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+    this.add.text(W / 2, 44, t('codexTitle'), textStyle(38, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
 
     // 标签页
     this.tab = 'enemies';
-    this.tabs = [];
     const tabDefs = [
-      { id: 'enemies', label: '怪物' },
-      { id: 'items', label: '道具' },
-      { id: 'npcs', label: 'NPC' },
+      { id: 'enemies', label: t('tabEnemies') },
+      { id: 'items', label: t('tabItems') },
+      { id: 'npcs', label: t('tabNpcs') },
     ];
-    tabDefs.forEach((t, i) => {
-      const btn = addButton(this, W / 2 - 180 + i * 180, 110, 150, 44, t.label, () => {
-        this.tab = t.id;
+    tabDefs.forEach((tb, i) => {
+      addButton(this, W / 2 - 180 + i * 180, 92, 150, 40, tb.label, () => {
+        this.tab = tb.id;
         this._render(meta);
-      }, { fontSize: 18, depth: 20 });
-      this.tabs.push(btn);
+      }, { fontSize: 17, depth: 20 });
     });
 
     this.content = this.add.container(0, 0).setDepth(5);
     this._render(meta);
 
-    addButton(this, 100, H - 46, 140, 44, '返回', () => this.scene.start('Menu'), { fontSize: 18 });
+    addButton(this, 92, 48, 130, 42, t('back'), () => this.scene.start('Menu'), { fontSize: 18 });
   }
 
   _render(meta) {
@@ -46,23 +47,32 @@ export class CodexScene extends Phaser.Scene {
   }
 
   _renderEnemies(meta) {
-    const cols = 4;
+    const cols = 5;
     const entries = [
-      ...ENEMY_IDS.map(id => ({ id, name: ENEMY_DEFS[id].name, desc: ENEMY_DEFS[id].desc, unlocked: !!meta.codex.enemies[id], color: ENEMY_DEFS[id].color })),
-      ...BOSS_IDS.map(id => ({ id, name: BOSS_INFO[id].name, desc: id === 'zjw' ? '教学楼的绝对统治者，压倒性强大' : '守在一间房里的强敌', unlocked: !!meta.codex.bosses[id], color: BOSS_INFO[id].color })),
+      ...ENEMY_IDS.map(id => ({
+        id, name: ENEMY_DEFS[id].name, desc: ENEMY_DEFS[id].desc,
+        unlocked: !!meta.codex.enemies[id], color: ENEMY_DEFS[id].color,
+      })),
+      ...BOSS_IDS.map(id => ({
+        id, name: BOSS_INFO[id].name,
+        desc: id === 'zjw' ? '王座上的绝对统治者，压倒性强大'
+          : id === 'divide' ? '巨大的刀形剪影，一刀两断生出你的影子'
+            : '守在一间房里的强敌',
+        unlocked: !!meta.codex.bosses[id], color: BOSS_INFO[id].color,
+      })),
     ];
     entries.forEach((e, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const x = 180 + col * 240;
-      const y = 190 + row * 150;
-      const box = this.add.rectangle(x, y, 210, 120, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const name = this.add.text(x, y - 34, e.unlocked ? e.name : '？？？？', textStyle(18, e.unlocked ? e.color : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
-      const desc = this.add.text(x, y + 8, e.unlocked ? e.desc : '尚未遭遇', textStyle(13, '#adb5bd', { align: 'center', wordWrap: { width: 190 } })).setOrigin(0.5);
+      const x = 148 + col * 246;
+      const y = 172 + row * 104;
+      const box = this.add.rectangle(x, y, 226, 92, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
+      const name = this.add.text(x, y - 26, e.unlocked ? e.name : '？？？？', textStyle(16, e.unlocked ? e.color : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
+      const desc = this.add.text(x, y + 12, e.unlocked ? e.desc : '尚未遭遇', textStyle(11, '#adb5bd', { align: 'center', wordWrap: { width: 204 } })).setOrigin(0.5);
       this.content.add([box, name, desc]);
       const iconKey = e.unlocked ? 'k_icon_unlocked' : 'k_icon_locked';
       if (this.textures.exists(iconKey)) {
-        const icon = this.add.image(x + 88, y - 46, iconKey).setDisplaySize(18, 18)
+        const icon = this.add.image(x + 96, y - 36, iconKey).setDisplaySize(16, 16)
           .setTint(e.unlocked ? 0x69db7c : 0x5c6370);
         this.content.add(icon);
       }
@@ -70,16 +80,16 @@ export class CodexScene extends Phaser.Scene {
   }
 
   _renderItems() {
-    const cols = 4;
+    const cols = 5;
     items.forEach((it, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const x = 180 + col * 240;
-      const y = 190 + row * 140;
-      const box = this.add.rectangle(x, y, 210, 110, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const icon = this.add.image(x - 70, y, it.icon).setDisplaySize(48, 48);
-      const name = this.add.text(x - 30, y - 32, `${it.name}（${it.rarity}）`, textStyle(15, '#ffd43b')).setOrigin(0, 0.5);
-      const desc = this.add.text(x - 30, y + 10, it.desc, textStyle(12, '#adb5bd', { wordWrap: { width: 150 } })).setOrigin(0, 0.5);
+      const x = 148 + col * 246;
+      const y = 168 + row * 98;
+      const box = this.add.rectangle(x, y, 226, 86, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
+      const icon = this.add.image(x - 82, y, it.icon).setDisplaySize(40, 40);
+      const name = this.add.text(x - 50, y - 26, `${it.name}（${it.rarity}）`, textStyle(13, '#ffd43b')).setOrigin(0, 0.5);
+      const desc = this.add.text(x - 50, y + 8, it.desc, textStyle(10, '#adb5bd', { wordWrap: { width: 164 } })).setOrigin(0, 0.5);
       this.content.add([box, icon, name, desc]);
     });
   }

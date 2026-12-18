@@ -19,7 +19,7 @@ export class PauseScene extends Phaser.Scene {
     const s = elapsed % 60;
     const info = [
       `存活时间：${m}:${String(s).padStart(2, '0')}`,
-      `当前区域：${game.run?.area?.sub || ''} ${game.run?.area?.subName || ''}`,
+      `第 ${game.cycle || 1} 周目 · 当前区域：${game.run?.area?.sub || ''} ${game.run?.area?.subName || ''}`,
       `第 ${(game.run?.roomIndex || 0) + 1} 间`,
       `已收集道具：${(game.run?.inventory || []).map(i => i.name).join('、') || '无'}`,
     ];

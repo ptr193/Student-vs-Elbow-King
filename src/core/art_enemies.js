@@ -347,12 +347,251 @@ function drawCorrector(frame) {
   return p.c;
 }
 
+
+// ===== 碎纸机（v1.5 杂兵）=====
+function drawShredder(frame) {
+  const p = new Px(76, 76);
+  const bob = frame === 1 ? 2 : 0;
+  const atk = frame === 2;
+  p.shadow(38, 68, 24, 6, 0.34);
+  // 轮子
+  p.ell(22, 64, 6, 5, '#2b2f3a'); p.ell(54, 64, 6, 5, '#2b2f3a');
+  p.ell(22, 64, 2, 2, '#6b7280'); p.ell(54, 64, 2, 2, '#6b7280');
+  // 机身
+  p.roundRect(14, 26 + bob, 48, 36, 6, '#3b4a66');
+  p.roundRect(16, 28 + bob, 44, 32, 5, '#4c5f82');
+  p.rect(16, 30 + bob, 44, 4, '#6b82ad');
+  p.rect(16, 54 + bob, 44, 4, '#2f3b54');
+  // 顶部进纸口
+  p.roundRect(22, 18 + bob, 32, 10, 3, '#232a3a');
+  p.rect(25, 20 + bob, 26, 5, atk ? '#ff8787' : '#0d1018');
+  // 正在被撕碎的纸
+  p.rect(27, 8 + bob, 22, 12, '#f8f9fa');
+  p.rect(29, 10 + bob, 18, 1, '#ced4da'); p.rect(29, 13 + bob, 18, 1, '#ced4da');
+  if (atk) {
+    for (let i = 0; i < 5; i++) p.rect(20 + i * 8, 4 + (i % 2) * 3, 3, 8, '#e9ecef');
+    p.rect(30, 16 + bob, 16, 3, '#ffd43b');
+  }
+  // 出纸口的纸条
+  for (let i = 0; i < 4; i++) {
+    p.rect(22 + i * 9, 50 + bob, 5, 10 + (i % 2) * 4, i % 2 ? '#e9ecef' : '#dee2e6');
+  }
+  // 眼睛（生气）
+  p.rect(24, 36 + bob, 10, 8, '#ffffff'); p.rect(42, 36 + bob, 10, 8, '#ffffff');
+  p.rect(27, 38 + bob, 4, 5, '#1a1a1a'); p.rect(45, 38 + bob, 4, 5, '#1a1a1a');
+  p.line(23, 33 + bob, 34, 36 + bob, '#1b2233', 2);
+  p.line(53, 33 + bob, 42, 36 + bob, '#1b2233', 2);
+  // 锯齿嘴
+  p.rect(30, 47 + bob, 16, 4, '#1a1f2c');
+  for (let i = 0; i < 4; i++) p.rect(31 + i * 4, 47 + bob, 2, 2, '#adb5bd');
+  // 指示灯
+  p.px(17, 34 + bob, atk ? '#ff6b6b' : '#51cf66'); p.px(17, 37 + bob, '#ffd43b');
+  p.outline(OUT);
+  return p.c;
+}
+
+// ===== 标点兵（v1.5 杂兵）=====
+function drawPunctuator(frame) {
+  const p = new Px(70, 70);
+  const bob = frame === 1 ? 2 : 0;
+  const atk = frame === 2;
+  p.shadow(35, 63, 18, 5, 0.34);
+  // 腿
+  p.roundRect(26, 50, 7, 12, 3, '#8a4b12'); p.roundRect(37, 50, 7, 12, 3, '#8a4b12');
+  // 身体
+  p.roundRect(20, 26 + bob, 30, 28, 8, '#b45309');
+  p.roundRect(22, 28 + bob, 26, 24, 7, '#f08c00');
+  p.rect(24, 30 + bob, 22, 4, '#ffa94d');
+  p.rect(24, 48 + bob, 22, 3, '#d9480f');
+  // 胸口标点
+  p.ell(35, 41 + bob, 5, 5, '#fff4e6');
+  p.ell(35, 41 + bob, 2, 2, '#d9480f');
+  // 手臂
+  if (atk) {
+    p.roundRect(48, 20 + bob, 8, 20, 3, '#d9480f');
+    p.ell(52, 18 + bob, 7, 7, '#fff4e6');
+    p.ell(52, 18 + bob, 4, 4, '#ff6b6b');
+  } else {
+    p.roundRect(14, 34 + bob, 7, 16, 3, '#d9480f');
+    p.roundRect(49, 34 + bob, 7, 16, 3, '#d9480f');
+  }
+  // 头
+  p.ellTone(35, 22 + bob, 14, 13, ['#ffe8cc', '#ffd8a8', '#ffc078', '#e8a25a']);
+  // 帽子（大逗号）
+  p.ell(35, 9 + bob, 12, 7, '#343a40');
+  p.poly([[44, 6 + bob], [52, 0 + bob], [50, 10 + bob], [44, 12 + bob]], '#343a40');
+  p.rect(26, 12 + bob, 18, 3, '#495057');
+  // 眼睛
+  if (atk) {
+    p.rect(27, 21 + bob, 6, 5, '#ffffff'); p.rect(37, 21 + bob, 6, 5, '#ffffff');
+    p.rect(29, 22 + bob, 3, 4, '#c92a2a'); p.rect(39, 22 + bob, 3, 4, '#c92a2a');
+  } else {
+    p.rect(28, 21 + bob, 5, 4, '#212529'); p.rect(37, 21 + bob, 5, 4, '#212529');
+    p.px(28, 21 + bob, '#ffffff'); p.px(37, 21 + bob, '#ffffff');
+  }
+  p.rect(32, 29 + bob, 6, 2, '#7a3a12');
+  p.outline(OUT);
+  return p.c;
+}
+
+// ===== 满分者（v1.5 精英）=====
+function drawPerfect(frame) {
+  const p = new Px(84, 84);
+  const bob = frame === 1 ? 2 : 0;
+  const atk = frame === 2;
+  p.shadow(42, 76, 20, 5, 0.3);
+  // 光环
+  p.ell(42, 8 + bob, 22, 5, atk ? '#fff3bf' : '#ffe066');
+  p.ell(42, 8 + bob, 16, 3, '#fff9db');
+  // 腿
+  p.roundRect(32, 58, 8, 14, 3, '#b8860b'); p.roundRect(44, 58, 8, 14, 3, '#b8860b');
+  // 金色长袍
+  p.roundRect(26, 30 + bob, 32, 32, 8, '#b8860b');
+  p.roundRect(28, 32 + bob, 28, 28, 7, '#ffd43b');
+  p.rect(30, 34 + bob, 24, 4, '#fff3bf');
+  p.rect(30, 56 + bob, 24, 3, '#e67700');
+  // 胸口星
+  p.poly([[42, 38 + bob], [45, 44 + bob], [51, 45 + bob], [46, 49 + bob], [48, 55 + bob], [42, 52 + bob], [36, 55 + bob], [38, 49 + bob], [33, 45 + bob], [39, 44 + bob]], '#fff9db');
+  // 手臂
+  if (atk) {
+    p.roundRect(14, 28 + bob, 8, 20, 3, '#e67700');
+    p.roundRect(62, 28 + bob, 8, 20, 3, '#e67700');
+    p.ell(18, 26 + bob, 6, 6, '#fff9db');
+    p.ell(66, 26 + bob, 6, 6, '#fff9db');
+  } else {
+    p.roundRect(18, 36 + bob, 8, 18, 3, '#e67700');
+    p.roundRect(58, 36 + bob, 8, 18, 3, '#e67700');
+  }
+  // 头
+  p.ellTone(42, 22 + bob, 15, 14, ['#fff9db', '#ffe066', '#ffd43b', '#e6a100']);
+  // 王冠
+  p.poly([[30, 14 + bob], [33, 4 + bob], [37, 11 + bob], [42, 2 + bob], [47, 11 + bob], [51, 4 + bob], [54, 14 + bob]], '#ffd43b');
+  p.ell(42, 8 + bob, 2, 2, '#e03131');
+  // 眼睛
+  if (atk) {
+    p.rect(33, 20 + bob, 8, 4, '#ffffff'); p.rect(43, 20 + bob, 8, 4, '#ffffff');
+    p.rect(35, 21 + bob, 4, 2, '#fff3bf'); p.rect(45, 21 + bob, 4, 2, '#fff3bf');
+    p.line(37, 21 + bob, 2, 14 + bob, '#fff3bf', 3);
+    p.line(47, 21 + bob, 82, 14 + bob, '#fff3bf', 3);
+  } else {
+    p.rect(34, 20 + bob, 6, 5, '#ffffff'); p.rect(44, 20 + bob, 6, 5, '#ffffff');
+    p.rect(36, 21 + bob, 3, 4, '#7a4a00'); p.rect(46, 21 + bob, 3, 4, '#7a4a00');
+    p.px(36, 21 + bob, '#ffffff'); p.px(46, 21 + bob, '#ffffff');
+  }
+  p.rect(38, 30 + bob, 8, 2, '#8a5a00');
+  p.outline(OUT);
+  return p.c;
+}
+
+// ===== 档案柜（v1.5 精英）=====
+function drawCabinet(frame) {
+  const p = new Px(96, 96);
+  const bob = frame === 1 ? 1 : 0;
+  const atk = frame === 2;
+  p.shadow(48, 88, 34, 7, 0.36);
+  p.roundRect(10, 82, 76, 8, 3, '#3e2a1e');
+  // 柜体
+  p.roundRect(14, 10 + bob, 68, 74, 6, '#4a3223');
+  p.roundRect(17, 13 + bob, 62, 68, 5, '#7a5640');
+  p.rect(19, 15 + bob, 58, 5, '#9c7256');
+  p.rect(19, 74 + bob, 58, 4, '#5b3f2e');
+  const drawer = (y, open) => {
+    const dx = open ? 10 : 0;
+    p.roundRect(22, y + bob, 52, 20, 3, '#5b3f2e');
+    p.roundRect(23 + dx, y + 1 + bob, 50, 17, 3, open ? '#b08a6a' : '#8a6348');
+    p.rect(25 + dx, y + 2 + bob, 46, 3, open ? '#d0aa88' : '#a67c5c');
+    p.rect(40 + dx, y + 8 + bob, 16, 4, '#2b1c12');
+    p.rect(42 + dx, y + 9 + bob, 12, 2, '#d9b382');
+    if (open) {
+      p.rect(26 + dx, y + 12 + bob, 12, 6, '#f8f9fa');
+      p.rect(42 + dx, y + 11 + bob, 14, 7, '#e9ecef');
+      p.rect(44 + dx, y + 13 + bob, 10, 1, '#adb5bd');
+    }
+  };
+  drawer(16, false);
+  drawer(38, atk);
+  drawer(60, false);
+  // 顶部标签
+  p.roundRect(30, 2 + bob, 36, 10, 2, '#d9b382');
+  p.rect(34, 5 + bob, 28, 4, '#2b1c12');
+  // 眼睛
+  p.rect(28, 22 + bob, 10, 8, '#ffffff'); p.rect(50, 22 + bob, 10, 8, '#ffffff');
+  p.rect(31, 24 + bob, 4, 5, atk ? '#e03131' : '#1a1a1a'); p.rect(53, 24 + bob, 4, 5, atk ? '#e03131' : '#1a1a1a');
+  p.line(27, 19 + bob, 38, 22 + bob, '#2b1c12', 2);
+  p.line(61, 19 + bob, 50, 22 + bob, '#2b1c12', 2);
+  for (const [rx, ry] of [[19, 18], [73, 18], [19, 72], [73, 72]]) p.px(rx, ry + bob, '#d9b382');
+  p.outline(OUT);
+  return p.c;
+}
+
+// ===== 黑影（一生分水岭召唤物）=====
+function drawShadow(frame) {
+  const p = new Px(76, 76);
+  const bob = frame === 1 ? 2 : 0;
+  const atk = frame === 2;
+  p.shadow(38, 68, 22, 5, 0.4);
+  // 烟雾拖尾
+  p.ell(24, 58 + bob, 8, 5, 'rgba(40,44,56,0.5)');
+  p.ell(52, 60 + bob, 9, 5, 'rgba(40,44,56,0.45)');
+  // 身体
+  p.roundRect(22, 26 + bob, 32, 34, 10, '#1c2028');
+  p.roundRect(25, 29 + bob, 26, 28, 8, '#2b303c');
+  p.rect(27, 32 + bob, 22, 4, '#3d4454');
+  // 腿
+  p.roundRect(26, 58 + bob, 9, 12, 4, '#1c2028'); p.roundRect(41, 58 + bob, 9, 12, 4, '#1c2028');
+  // 手臂
+  p.roundRect(12, 32 + bob, 9, 20, 4, '#1c2028');
+  p.roundRect(55, 32 + bob, 9, 20, 4, '#1c2028');
+  // 头
+  p.ell(38, 20 + bob, 15, 14, '#1c2028');
+  p.ell(38, 21 + bob, 12, 11, '#2b303c');
+  // 发光眼
+  const eye = atk ? '#ffffff' : '#74c0fc';
+  p.rect(31, 20 + bob, 5, 4, eye); p.rect(40, 20 + bob, 5, 4, eye);
+  p.px(32, 21 + bob, '#ffffff'); p.px(41, 21 + bob, '#ffffff');
+  if (atk) {
+    p.line(33, 21 + bob, 26, 16 + bob, '#74c0fc', 2);
+    p.line(43, 21 + bob, 50, 16 + bob, '#74c0fc', 2);
+  }
+  // 胸口裂纹
+  p.line(38, 34 + bob, 34, 44 + bob, '#4dabf7', 1);
+  p.line(34, 44 + bob, 40, 52 + bob, '#4dabf7', 1);
+  p.outline(OUT);
+  return p.c;
+}
+
+// 死亡帧：在基础帧上叠加裂痕、碎块缺口与灰暗色调
+function makeDeadFrame(base) {
+  const c = document.createElement('canvas');
+  c.width = base.width; c.height = base.height;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(base, 0, 0);
+  x.globalCompositeOperation = 'source-atop';
+  x.fillStyle = 'rgba(18,20,30,0.55)';
+  x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-over';
+  const w = c.width, h = c.height;
+  x.strokeStyle = 'rgba(255,255,255,0.9)';
+  x.lineWidth = 2;
+  x.beginPath();
+  x.moveTo(w * 0.3, h * 0.1); x.lineTo(w * 0.45, h * 0.4); x.lineTo(w * 0.35, h * 0.65); x.lineTo(w * 0.5, h * 0.95);
+  x.moveTo(w * 0.65, h * 0.15); x.lineTo(w * 0.55, h * 0.45); x.lineTo(w * 0.7, h * 0.7);
+  x.moveTo(w * 0.45, h * 0.4); x.lineTo(w * 0.62, h * 0.5);
+  x.stroke();
+  x.fillStyle = '#05060c';
+  x.beginPath(); x.arc(w * 0.82, h * 0.22, w * 0.07, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.arc(w * 0.16, h * 0.78, w * 0.06, 0, Math.PI * 2); x.fill();
+  return c;
+}
+
 export function drawEnemyTextures() {
   const out = {};
   const set = (id, fn) => {
     out['enemy_' + id] = fn(0);
     out['enemy_' + id + '_1'] = fn(1);
     out['enemy_' + id + '_atk'] = fn(2);
+    out['enemy_' + id + '_dead'] = makeDeadFrame(out['enemy_' + id]);
   };
   set('paperling', drawPaperling);
   set('redmarker', drawRedmarker);
@@ -362,5 +601,11 @@ export function drawEnemyTextures() {
   set('stackpile', drawStackpile);
   set('echo', drawEcho);
   set('corrector', drawCorrector);
+  // v1.5 新增
+  set('shredder', drawShredder);
+  set('punctuator', drawPunctuator);
+  set('perfect', drawPerfect);
+  set('cabinet', drawCabinet);
+  set('shadow', drawShadow);
   return out;
 }

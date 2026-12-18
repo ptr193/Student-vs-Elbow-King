@@ -11,10 +11,17 @@ import { BossRanking } from '../entities/BossRanking.js';
 import { BossBulletin } from '../entities/BossBulletin.js';
 import { BossTribunal } from '../entities/BossTribunal.js';
 import { BossZJW } from '../entities/BossZJW.js';
-import { RunManager, getItemById, getBulletById } from '../systems/RunManager.js';
+import { BossOverseer } from '../entities/BossOverseer.js';
+import { BossBroadcast } from '../entities/BossBroadcast.js';
+import { BossDivide } from '../entities/BossDivide.js';
+import { RunManager, getItemById, getBulletById, getWeaponById } from '../systems/RunManager.js';
 import { NpcManager } from '../systems/NpcManager.js';
+import { CycleEvents } from '../systems/CycleEvents.js';
+import { getCycleConfig, onCycleVictory } from '../systems/CycleSystem.js';
+import { checkAchievements } from '../systems/AchievementsSystem.js';
 import { loadMeta, saveMeta, rollNextRebel, loadSettings } from '../core/save.js';
 import departureLines from '../data/departure_lines.json';
+import cycleStory from '../data/cycle_story.json';
 import itemsCfg from '../config/items.json';
 
 const BOSS_CLASSES = {
@@ -25,19 +32,26 @@ const BOSS_CLASSES = {
   bulletin: BossBulletin,
   tribunal: BossTribunal,
   zjw: BossZJW,
+  overseer: BossOverseer,
+  broadcast: BossBroadcast,
+  divide: BossDivide,
 };
 
 const BOSS_REWARD_BULLET = {
   reader: 'staple',
   timer: 'ink',
   chalkboard: 'red_cross',
-  ranking: 'red_cross',
+  ranking: 'homing',
+  overseer: 'heavy',
+  broadcast: 'spread',
+  bulletin: 'bomb',
 };
 
 export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
   init(data) {
+    this._initData = data || {};
     this.fromSuccession = !!data?.fromSuccession;
     this.retryRoom = data?.retryRoom ?? null;
     this.grantFaith = !!data?.grantFaith;
@@ -46,8 +60,16 @@ export class GameScene extends Phaser.Scene {
   create() {
     this.audio = this.game.registry.get('audio');
     this.meta = loadMeta();
-    this.run = new RunManager();
-    if (this.retryRoom !== null) {
+    // v2.0 周目
+    this.cycle = Math.max(1, Math.min(8, this._initData.cycle || this.meta.cycle || 1));
+    this.cfg = getCycleConfig(this.cycle);
+    this.run = new RunManager({
+      cycle: this.cycle,
+      // 一周目使用玩家选择的武器；周目 2-8 使用周目初始装备武器
+      weapon: this._initData.weapon || (this.cycle === 1 ? (this.meta.weapon || 'pistol') : (this.cfg.weapon || 'pistol')),
+      restore: this._initData.restore || null,
+    });
+    if (this.retryRoom !== null && !this._initData.restore) {
       this.run.roomIndex = Math.min(this.retryRoom, this.run.rooms.length - 1);
       for (let i = 0; i < this.run.roomIndex; i++) this.run.rooms[i].cleared = true;
     }
@@ -62,15 +84,41 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, PLAY.x + 90, H / 2);
     this.player.invincibleUntil = performance.now() + 2500;
 
+    // 周目初始道具（死亡复活时不重复发放）
+    if (!this._initData.restore) {
+      (this.cfg.items || []).forEach(id => {
+        const def = getItemById(id);
+        if (def && this.run.inventory.length < 3) this.run.inventory.push(def);
+      });
+    }
+    // 周目血条封锁：主角基础 4 格血量，封锁 50% 后上限为 2 格（技能/道具均无法突破）
+    if (this.cfg.hpLock) {
+      this.player.hpLocked = true;
+      this.player.maxHp = 4;
+      this.player.hp = 4;
+    }
+
     // 应用被动技能
     this._applySkill(this.run.passiveSkill);
+
+    // 应用血条封锁（在技能加成之后再折半，保证无法通过任何方式提升上限）
+    if (this.cfg.hpLock) {
+      this.player.maxHp = Math.max(1, Math.floor(this.player.maxHp / 2));
+      this.player.hp = this.player.maxHp;
+    }
     // 三败结局选择"不放弃"：获得信念，攻击翻倍
     if (this.grantFaith || this.meta.faith) {
       this.player.damageMult = 2;
     }
+    if (this.cycle > 1 && !this._initData.restore) {
+      // 周目 2-8：固定主角（男，无名字，仅显示"起义军"）
+      this.meta.rebel = { name: '起义军', gender: '男' };
+      this.meta.cycle = this.cycle;
+      saveMeta(this.meta);
+    }
 
-    // 如果上一任留下了传承，继承后在到达死亡房间时触发
-    this.successionPending = this.meta.succession ? { ...this.meta.succession } : null;
+    // 如果上一任留下了传承，继承后在到达死亡房间时触发（仅一周目）
+    this.successionPending = (this.cycle === 1 && this.meta.succession) ? { ...this.meta.succession } : null;
     this.inherited = false;
 
     // 状态容器
@@ -85,6 +133,7 @@ export class GameScene extends Phaser.Scene {
     this.quiz = null;
     this.tilt = null;
     this.noiseUntil = 0;
+    this.enemySlowUntil = 0;
     this.boss = null;
     this.roomCleared = false;
     this.dialogue = null;
@@ -96,6 +145,9 @@ export class GameScene extends Phaser.Scene {
     this.hitStopUntil = 0;
     this.lastMoveDir = { x: 1, y: 0 };
     this.roomEnterLock = false;
+    this.branch = null;
+    this.catchAnim = null;
+    this.cycleEvents = new CycleEvents(this, this.cycle);
 
     // 渲染辅助
     this.zoneGfx = this.add.graphics().setDepth(30);
@@ -133,6 +185,16 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  // 延时执行（真实时间，不随 Phaser 时间缩放/暂停漂移）
+  _delay(ms, fn) {
+    setTimeout(() => {
+      try {
+        if (!this.scene || !this.scene.isActive()) return;
+        fn();
+      } catch (e) {}
+    }, ms);
+  }
+
   // 出口门状态
   _setDoor(open) {
     this.door?.setTexture(open ? 'door_open' : 'door_closed');
@@ -155,6 +217,30 @@ export class GameScene extends Phaser.Scene {
       case 'maxHp': this.player.maxHp += skill.value; this.player.hp += skill.value; break;
       case 'invincibleBonus': this.player.invincibleBonus = skill.value; break;
       case 'critChance': this.player.critChance = skill.value; break;
+      // v1.5 新增被动
+      case 'damageUp': this.player.damageMult *= skill.value; break;
+      case 'critDamage': this.player.critMult = skill.value; break;
+      case 'shieldStart': this.player.shield += skill.value; break;
+      case 'goldBonus': this.run.goldMult = skill.value; break;
+      case 'ammoSaver': this.run.ammoSaver = skill.value; break;
+      case 'dodgeChance': this.player.dodgeChance = skill.value; break;
+      case 'slowAura': this.player.slowAura = skill.value; break;
+      case 'agile': this.player.moveSpeedMult *= skill.value; this.player.fireRateMult *= 0.9; break;
+      case 'pierceStart': this.player.pierceStart = skill.value; break;
+    }
+    this._recordSeen('skills', skill.id);
+  }
+
+  // 记录 Meta 中"已发现"的道具 / 技能 / 子弹（用于成就与收藏）
+  _recordSeen(kind, id) {
+    if (!id) return;
+    const meta = loadMeta();
+    if (!meta.seen) meta.seen = { items: [], skills: [], bullets: [] };
+    if (!meta.seen[kind]) meta.seen[kind] = [];
+    if (!meta.seen[kind].includes(id)) {
+      meta.seen[kind].push(id);
+      saveMeta(meta);
+      this.meta = meta;
     }
   }
 
@@ -173,6 +259,34 @@ export class GameScene extends Phaser.Scene {
       case 'heal1': this.player.heal(1); break;
       case 'shield1': this.player.shield++; break;
       case 'attackDouble': this.player.damageMult = 2; break;
+      // v1.5 新增道具
+      case 'next4Pierce': this.player.nextPierce = item.value || 4; break;
+      case 'next3Spread': this.player.nextSpread = item.value || 3; break;
+      case 'globalSlow': this.enemySlowUntil = now + (item.value || 4000); break;
+      case 'clearBullets':
+        this.eBullets.forEach(b => { this.spawnParticles(b.x, b.y, '#dee2e6', 2); b.destroy(); });
+        this.eBullets = [];
+        break;
+      case 'freezeAll':
+        this.enemies.forEach(e => { if (!e.dead) e.stunUntil = now + (item.value || 2000); });
+        break;
+      case 'next5BonusDamage': this.player.nextBonus = 5; this.player.bonusMult = 2; break;
+      case 'critChance': this.player.critChance = (this.player.critChance || 0) + (item.value || 0.15); break;
+      case 'maxHpUp':
+        if (this.player.hpLocked) {
+          this.showBanner('血条已被周目封锁，无法提升上限', '#868e96', 1600);
+          used = false;
+        } else {
+          this.player.maxHp += (item.value || 1);
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + (item.value || 1));
+        }
+        break;
+      case 'ammoRefill':
+        this.run.specialAmmo += (item.value || 10);
+        if (this.run.specialBullet === 'normal' && this.run.unlockedBullets.length > 1) {
+          this.run.specialBullet = this.run.unlockedBullets[this.run.unlockedBullets.length - 1];
+        }
+        break;
       default: used = false;
     }
     if (used) {
@@ -229,6 +343,14 @@ export class GameScene extends Phaser.Scene {
       this.chest.sprite?.destroy();
       this.chest = null;
     }
+    if (this.branch) {
+      this.branch.objs?.forEach(o => o.destroy());
+      this.branch = null;
+    }
+    this.cycleEvents?.clear();
+    this.catchAnim = null;
+    this.enemySlowUntil = 0;
+    this._finalMemoryRoom = false;
     this.zoneGfx.clear();
     this.cageGfx.clear();
 
@@ -241,34 +363,44 @@ export class GameScene extends Phaser.Scene {
     this.player.invincibleUntil = performance.now() + 2000;
 
     // 房间状态
-    this.roomCleared = !!room.cleared || room.type === 'item' || room.type === 'rest';
+    this.roomCleared = !!room.cleared || room.type === 'item' || room.type === 'rest' || room.variant === 'treasure';
     this._setDoor(this.roomCleared);
     this.roomEnterLock = true;
-    this.time.delayedCall(300, () => { this.roomEnterLock = false; });
+    this._delay(300, () => { this.roomEnterLock = false; });
 
     this.audio?.startBgm('battle');
 
     // 房间标题
     const titles = {
       battle: '战斗房', trap: '陷阱房', item: '道具房', rest: '休息房', elite: '精英房',
-      miniBoss: '小 BOSS', stageBoss: '关卡 BOSS', finalBoss: '最终 BOSS',
+      miniBoss: '小 BOSS', stageBoss: '关卡 BOSS', finalBoss: '最终 BOSS', branch: '分岔路',
     };
-    this.showBanner(`${area.sub} ${area.subName} · ${titles[room.type] || ''}`, '#adb5bd', 1600);
+    let title = `${area.sub} ${area.subName} · ${titles[room.type] || ''}`;
+    if (room.variant === 'dark') title += ' · 黑暗层';
+    else if (room.variant === 'challenge') title += ' · 挑战层';
+    else if (room.variant === 'treasure') title += ' · 宝箱层';
+    this.showBanner(title, '#adb5bd', 1600);
 
     if (room.type === 'battle' || room.type === 'trap' || room.type === 'elite') {
       const { list, diff } = this.run.buildEnemies(room);
+      const hpK = (diff.hp || 1) * (this.cfg.hpMult ?? 1);
+      const atkK = (diff.atk || 1) * (this.cfg.atkMult ?? 1);
+      let hasElite = false;
+      let eliteName = '';
       list.forEach((id, i) => {
         const x = PLAY.x + 200 + (i % 4) * 170 + Math.random() * 40;
         const y = PLAY.y + 140 + Math.floor(i / 4) * 150 + Math.random() * 40;
         const e = new Enemy(this, id, x, y, {
-          damageMult: diff.atk, attackMult: diff.atk,
+          damageMult: atkK, attackMult: atkK,
         });
-        e.hp = Math.round(e.hp * diff.hp);
+        e.hp = Math.max(1, Math.round(e.hp * hpK));
         e.maxHp = e.hp;
         this.enemies.push(e);
         this._recordEnemy(id);
+        if (e.kind === 'elite') { hasElite = true; eliteName = e.def.name; }
       });
-      if (room.type === 'trap') {
+      if (hasElite) this.showBanner(`⚠ 精英怪出现：${eliteName}`, '#ff6b6b', 1800);
+      if (room.type === 'trap' || room.variant === 'treasure') {
         for (let i = 0; i < 3; i++) {
           this.slowZones.push({
             x: PLAY.x + 200 + i * 320, y: H / 2 + (i % 2 ? 100 : -100),
@@ -276,12 +408,20 @@ export class GameScene extends Phaser.Scene {
           });
         }
       }
-      // 隐藏宝箱：每个子区域至多出现一次
-      if (!this.run.chestAreas.has(room.area) && Math.random() < 0.4) {
+      if (room.variant === 'treasure') {
+        // 宝箱层：宝物 + 陷阱
+        this._spawnChest(PLAY.x + PLAY.w * 0.72, PLAY.y + PLAY.h * 0.3);
+        this._spawnDrop(this.run.rollItem(true), PLAY.x + PLAY.w * 0.45, H / 2, 0);
+        this._spawnDrop(this.run.rollItem(true), PLAY.x + PLAY.w * 0.56, H / 2 + 80, 0);
+        this.showBanner('宝箱层：满地宝物，也满地陷阱', '#ffd43b', 2000);
+      } else if (!this.run.chestAreas.has(room.area) && Math.random() < 0.4) {
+        // 隐藏宝箱：每个子区域至多出现一次
         this.run.chestAreas.add(room.area);
         this._spawnChest(PLAY.x + PLAY.w * 0.8, PLAY.y + PLAY.h * 0.28);
         this.showBanner('角落里似乎藏着一个宝箱……', '#ffd43b', 1800);
       }
+    } else if (room.type === 'branch') {
+      this._spawnBranch();
     } else if (room.type === 'item') {
       const cost = room.area >= 1 ? 50 : 0;
       this._spawnDrop(this.run.rollItem(), PLAY.x + PLAY.w * 0.55, H / 2, cost);
@@ -291,33 +431,111 @@ export class GameScene extends Phaser.Scene {
       this.player.heal(1);
       this.showBanner('休息房：回复 1 格血', '#51cf66');
     } else if (room.type === 'miniBoss' || room.type === 'stageBoss' || room.type === 'finalBoss') {
-      const Cls = BOSS_CLASSES[room.boss];
-      if (Cls) {
-        const bx = W * 0.72;
-        const by = H * 0.44;
-        this.boss = new Cls(this, bx, by);
-        const info = BOSS_INFO[room.boss];
-        this.showBanner(`${room.type === 'miniBoss' ? '小 BOSS' : room.type === 'stageBoss' ? '关卡 BOSS' : '最终 BOSS'}：${info.name}`, info.color, 2200);
-        this.audio?.startBgm(room.type === 'finalBoss' ? 'boss' : 'miniboss');
-        // 图鉴记录
-        this._recordBoss(room.boss);
+      if (this.cycle === 8 && room.type === 'finalBoss') {
+        // 八周目终章：王座前空无一人
+        this._finalMemoryRoom = true;
+        this.roomCleared = true;
+        this._setDoor(true);
+        this.showBanner('最终战场 · 空无一人', '#ffd43b', 2400);
+      } else {
+        const Cls = BOSS_CLASSES[room.boss];
+        if (Cls) {
+          const bx = W * 0.72;
+          const by = H * 0.44;
+          this.boss = new Cls(this, bx, by);
+          // 周目 BOSS 血量倍率
+          const mult = this.cfg.bossHpMult ?? 1;
+          this.boss.hpList = this.boss.hpList.map(h => Math.max(1, Math.round(h * mult)));
+          this.boss.hp = this.boss.hpList[0];
+          this.boss.hpMax = this.boss.hp;
+          const info = BOSS_INFO[room.boss];
+          this.showBanner(`${room.type === 'miniBoss' ? '小 BOSS' : room.type === 'stageBoss' ? '关卡 BOSS' : '最终 BOSS'}：${info.name}`, info.color, 2200);
+          this.audio?.startBgm(room.type === 'finalBoss' ? 'boss' : 'miniboss');
+          // 图鉴记录
+          this._recordBoss(room.boss);
+        }
       }
     }
 
-    // 传承空间触发
+    // 周目剧情事件
+    if (this.cycle !== 1) {
+      this.cycleEvents?.onRoomLoad(room, room.area);
+    }
+    if (this._finalMemoryRoom) {
+      this.showDialogue('回忆', cycleStory.complete.lines[0], '#ffd43b');
+    }
+
+    // 传承空间触发（仅一周目）
     if (this.successionPending && !this.inherited && this.run.roomIndex >= this.successionPending.roomIndex) {
-      this.time.delayedCall(600, () => this._triggerSuccession());
+      this._delay(600, () => this._triggerSuccession());
     }
 
     // C3：得知身份后的独白
-    if (room.area === 4 && this.run.identityRevealed && !this._c3LineShown) {
+    if (room.area === 4 && this.run.identityRevealed && !this._c3LineShown && !this._finalMemoryRoom) {
       this._c3LineShown = true;
-      this.time.delayedCall(700, () => {
+      this._delay(700, () => {
         if (!this.dialogueActive) {
           this.showDialogue('起义军', '……我知道自己是谁了。但我还是要走下去。', '#ffd43b');
         }
       });
     }
+  }
+
+  // 分岔路：安全路线 / 危险路线
+  _spawnBranch() {
+    const y = H / 2;
+    const safeX = PLAY.x + PLAY.w * 0.36;
+    const riskX = PLAY.x + PLAY.w * 0.64;
+    const objs = [];
+    const mk = (x, label, sub, color, iconKey) => {
+      const box = this.add.image(x, y, 'ui_panel').setDisplaySize(260, 170).setDepth(45).setAlpha(0.96);
+      const icon = this.add.image(x, y - 34, iconKey).setDisplaySize(52, 52).setDepth(46);
+      const t1 = this.add.text(x, y + 14, label, {
+        fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif', fontSize: '20px', color, fontStyle: 'bold',
+      }).setOrigin(0.5).setDepth(46);
+      const t2 = this.add.text(x, y + 46, sub, {
+        fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif', fontSize: '13px', color: '#adb5bd',
+      }).setOrigin(0.5).setDepth(46);
+      this.tweens.add({ targets: [box, icon, t1, t2], y: `-=6`, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      objs.push(box, icon, t1, t2);
+    };
+    mk(safeX, '安全路线', '下一间：道具房', '#51cf66', 'item_ink_bottle');
+    mk(riskX, '危险路线', '下一间：挑战层（精英怪 + 更多金币）', '#ff6b6b', 'item_red_pen');
+    this.branch = { safe: { x: safeX, y }, risk: { x: riskX, y }, chosen: false, objs };
+    this.showBanner('分岔路：选择一条路走过去', '#ffd43b', 2400);
+  }
+
+  _updateBranch() {
+    const b = this.branch;
+    if (!b || b.chosen) return;
+    const p = this.player;
+    if (Math.hypot(p.x - b.safe.x, p.y - b.safe.y) < 90) this._chooseBranch(false);
+    else if (Math.hypot(p.x - b.risk.x, p.y - b.risk.y) < 90) this._chooseBranch(true);
+  }
+
+  _chooseBranch(risk) {
+    const b = this.branch;
+    if (!b || b.chosen) return;
+    b.chosen = true;
+    const next = this.run.rooms[this.run.roomIndex + 1];
+    let msg = '';
+    if (next && next.type !== 'miniBoss' && next.type !== 'stageBoss' && next.type !== 'finalBoss') {
+      if (risk) {
+        next.type = 'battle';
+        next.variant = 'challenge';
+        next.trash = 5;
+        next.elite = 2;
+        msg = '危险路线：下一间是挑战层（全是精英怪）';
+      } else {
+        next.type = 'item';
+        delete next.variant;
+        msg = '安全路线：下一间是道具房';
+      }
+    }
+    b.objs?.forEach(o => o.destroy());
+    this.branch = null;
+    this._clearRoom();
+    if (msg) this.showBanner(msg, risk ? '#ff6b6b' : '#51cf66', 2400);
   }
 
   // 身份揭示过场结束
@@ -494,6 +712,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.run.gold -= entry.price;
     this.run.addItem(entry.def);
+    this._recordSeen('items', entry.def.id);
     entry.sold = true;
     this.audio?.pickup();
     this.showBanner(`购买了 ${entry.def.name}`, '#ffd43b', 1600);
@@ -632,6 +851,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.player.update(dt, move, now);
+    this._updateBranch();
 
     // 房间边界：未清空时不能进入门
     const maxX = this.roomCleared ? W : DOOR.x - 18;
@@ -661,6 +881,7 @@ export class GameScene extends Phaser.Scene {
     this._updateCage(now);
     this._updateDrops(now);
     this.npcMgr.update(now);
+    this.cycleEvents.update(dt, now);
     this._collide(now);
 
     // 房间清空判定
@@ -689,10 +910,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   _playerFire(now) {
-    const cd = 180 * this.player.fireRateMult;
+    const w = getWeaponById(this.run.weapon);
+    const cd = w.cd * this.player.fireRateMult;
     if (now - this.player.lastFireAt < cd) return;
     this.player.lastFireAt = now;
-    this.stats.shotsFired++;
 
     // 瞄准：手动瞄准 > 自动瞄准最近目标
     let dir = this.inputCtrl.getAimDir(this.player.x, this.player.y);
@@ -704,35 +925,65 @@ export class GameScene extends Phaser.Scene {
     const bulletDef = getBulletById(this.run.specialBullet);
     const useSpecial = this.run.specialBullet !== 'normal' && this.run.specialAmmo > 0;
 
-    let damage = useSpecial ? bulletDef.damage : 1;
-    damage *= this.player.damageMult || 1;
-    let pierce = this.run.specialBullet === 'red_cross' && useSpecial ? 3 : 0;
-    let texture = 'bullet_player';
-    let size = 26;
+    let count = w.count || 1;
+    let spread = w.spread || 0;
+    let pierce = w.pierce || 0;
+    let speed = w.speed * this.player.bulletSpeedMult;
+    let texture = w.texture;
+    let size = w.size;
     let special = null;
+    let homing = false;
+    let rotateToDir = false;
+    let damage = w.damage;
 
     if (useSpecial) {
+      damage = bulletDef.damage;
+      speed = 780 * this.player.bulletSpeedMult;
+      count = 1; spread = 0; pierce = 0;
       if (this.run.specialBullet === 'ink') { texture = 'bullet_ink'; special = 'ink'; size = 24; }
-      else if (this.run.specialBullet === 'staple') { texture = 'bullet_staple'; special = 'staple'; size = 30; pierce = 0; }
-      else if (this.run.specialBullet === 'red_cross') { texture = 'bullet_cross'; special = 'red_cross'; size = 30; }
-      this.run.specialAmmo--;
-      if (this.run.specialAmmo <= 0) {
-        this.run.specialBullet = 'normal';
-        this.showBanner('特殊弹用尽', '#868e96', 1200);
+      else if (this.run.specialBullet === 'staple') { texture = 'bullet_staple'; special = 'staple'; size = 30; rotateToDir = true; }
+      else if (this.run.specialBullet === 'red_cross') { texture = 'bullet_cross'; special = 'red_cross'; size = 30; pierce = 3; rotateToDir = true; }
+      else if (this.run.specialBullet === 'spread') { texture = 'bullet_ink'; special = 'ink'; size = 22; count = 3; spread = 0.2; damage = 1; }
+      else if (this.run.specialBullet === 'heavy') { texture = 'bullet_heavy'; size = 32; pierce = 1; damage = 3; }
+      else if (this.run.specialBullet === 'homing') { texture = 'bullet_homing'; homing = true; size = 22; damage = 1; }
+      else if (this.run.specialBullet === 'bomb') { texture = 'bullet_bomb'; special = 'bomb'; size = 28; damage = 2; }
+      // 省弹被动：概率不消耗弹药
+      if (this.run.ammoSaver && Math.random() < this.run.ammoSaver) {
+        this.spawnParticles(this.player.x, this.player.y, '#74c0fc', 2);
+      } else {
+        this.run.specialAmmo--;
+        if (this.run.specialAmmo <= 0) {
+          this.run.specialBullet = 'normal';
+          this.showBanner('特殊弹用尽', '#868e96', 1200);
+        }
       }
     }
 
-    // 暴击 / 增伤
-    if (this.player.nextCrit > 0) { this.player.nextCrit--; damage *= 2; }
-    if (this.player.nextBonus > 0) { this.player.nextBonus--; damage *= 1.5; }
-    if (!useSpecial && this.player.critChance && Math.random() < this.player.critChance) damage *= 2;
+    // 道具效果：三向散射 / 穿透
+    if (this.player.nextSpread > 0) {
+      this.player.nextSpread--;
+      if (count < 3) { count = 3; spread = Math.max(spread, 0.2); }
+    }
+    if (this.player.nextPierce > 0) { this.player.nextPierce--; pierce += 1; }
+    pierce += (this.player.pierceStart || 0);
 
-    const speed = 780 * this.player.bulletSpeedMult;
-    const b = new Bullet(this, this.player.x + dir.x * 24, this.player.y + dir.y * 24, dir.x, dir.y, {
-      speed, damage, pierce, texture, size, owner: 'player', special, r: 9,
-      rotateToDir: texture === 'bullet_staple' || texture === 'bullet_cross',
-    });
-    this.pBullets.push(b);
+    // 暴击 / 增伤
+    if (this.player.nextCrit > 0) { this.player.nextCrit--; damage *= (this.player.critMult || 2); }
+    else if (this.player.critChance && Math.random() < this.player.critChance) damage *= (this.player.critMult || 2);
+    if (this.player.nextBonus > 0) { this.player.nextBonus--; damage *= (this.player.bonusMult || 1.5); }
+    damage *= (this.player.damageMult || 1);
+
+    const base = Math.atan2(dir.y, dir.x);
+    for (let i = 0; i < count; i++) {
+      const a = base + (count > 1 ? (i - (count - 1) / 2) * spread : 0);
+      const ddx = Math.cos(a), ddy = Math.sin(a);
+      const b = new Bullet(this, this.player.x + ddx * 24, this.player.y + ddy * 24, ddx, ddy, {
+        speed, damage, pierce, texture, size, owner: 'player', special, r: 9,
+        rotateToDir, homing,
+      });
+      this.pBullets.push(b);
+      this.stats.shotsFired++;
+    }
     this.audio?.shoot();
 
     // 枪口火焰（高精度像素特效）
@@ -740,13 +991,13 @@ export class GameScene extends Phaser.Scene {
     const my = this.player.y + dir.y * 40;
     const flash = this.add.image(mx, my, 'fx_muzzle')
       .setDisplaySize(44, 34)
-      .setRotation(Math.atan2(dir.y, dir.x))
+      .setRotation(base)
       .setDepth(78)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.95);
     if (useSpecial) flash.setTint(0xcc5de8);
     this.tweens.add({ targets: flash, alpha: 0, scaleX: 0.4, scaleY: 0.4, duration: 85, onComplete: () => flash.destroy() });
-    this.spawnParticles(mx, my, useSpecial ? '#cc5de8' : '#ffd43b', 3);
+    this.spawnParticles(mx, my, useSpecial ? '#cc5de8' : (w.color || '#ffd43b'), 3);
     if (useSpecial || damage >= 2) this._shake(45, 0.002);
   }
 
@@ -811,6 +1062,14 @@ export class GameScene extends Phaser.Scene {
         g.fillRect(z.x - z.w / 2, PLAY.y, z.w, PLAY.h);
         g.lineStyle(2, z.color, 0.7);
         g.strokeRect(z.x - z.w / 2, PLAY.y, z.w, PLAY.h);
+      } else if (z.type === 'safe') {
+        // 广播站安全区
+        g.fillStyle(z.color, 0.16);
+        g.fillCircle(z.x, z.y, z.r);
+        g.lineStyle(3, z.color, 0.9);
+        g.strokeCircle(z.x, z.y, z.r);
+        g.lineStyle(1, 0xffffff, 0.4);
+        g.strokeCircle(z.x, z.y, z.r - 8);
       } else if (z.type === 'wave') {
         g.fillStyle(z.color, 0.35);
         g.fillRect(PLAY.x, z.y - z.thickness / 2, PLAY.w, z.thickness);
@@ -924,6 +1183,7 @@ export class GameScene extends Phaser.Scene {
           if (d.cost > 0) this.run.gold += d.cost; // 退还
           continue;
         }
+        this._recordSeen('items', item.id);
         this.audio?.pickup();
         this.spawnParticles(d.x, d.y, '#ffd43b', 10);
         this._impactFx(d.x, d.y, '#ffd43b', false);
@@ -1036,6 +1296,8 @@ export class GameScene extends Phaser.Scene {
       const b = this.eBullets[i];
       if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < this.player.radius + b.r) {
         b.dead = true;
+        if (b.slowMs) this.player.slowUntil = Math.max(this.player.slowUntil, now + b.slowMs);
+        if (b.stunMs) this.player.stunUntil = Math.max(this.player.stunUntil, now + b.stunMs);
         const died = this.player.takeDamage(now, b.damage);
         this.spawnParticles(this.player.x, this.player.y, '#ff6b6b', 6);
         this.audio?.hurt();
@@ -1093,6 +1355,25 @@ export class GameScene extends Phaser.Scene {
     } else if (b.special === 'staple' && enemy) {
       enemy.stunUntil = performance.now() + 1000;
       enemy.speedBoostUntil = 0;
+    } else if (b.special === 'bomb') {
+      // 爆破弹：命中后范围爆炸
+      const bx = b.x, by = b.y;
+      const now = performance.now();
+      this.spawnParticles(bx, by, '#ff922b', 14);
+      this._impactFx(bx, by, '#ff922b', true);
+      this._shake(90, 0.004);
+      this.audio?.explosion?.();
+      this.addRing({ x: bx, y: by, startAt: now, duration: 280, radius: 120, color: 0xff922b, damage: 0 });
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        if (Math.hypot(e.x - bx, e.y - by) < 120 + e.radius) e.takeHit(2, now);
+      }
+      if (this.boss && !this.boss.defeated) {
+        const hb = this.boss.getHitBox();
+        const cx = Math.max(hb.x, Math.min(hb.x + hb.w, bx));
+        const cy = Math.max(hb.y, Math.min(hb.y + hb.h, by));
+        if (Math.hypot(cx - bx, cy - by) < 120) this.boss.takeHit(2, now);
+      }
     }
   }
 
@@ -1154,8 +1435,9 @@ export class GameScene extends Phaser.Scene {
     const g = Math.floor(range[0] + Math.random() * (range[1] - range[0] + 1));
     this.run.addGold(g);
     if (g > 0) this.audio?.gold();
-    if (Math.random() < 0.08) {
-      this._spawnDrop(this.run.rollItem(), enemy.x, enemy.y);
+    const dropChance = elite ? 0.35 : 0.05;
+    if (Math.random() < dropChance) {
+      this._spawnDrop(this.run.rollItem(elite ? false : true), enemy.x, enemy.y);
     }
     enemy.playDeath();
   }
@@ -1175,14 +1457,14 @@ export class GameScene extends Phaser.Scene {
     this._setDoor(true);
     // 给玩家时间看清结算 / 对话
     this.roomEnterLock = true;
-    this.time.delayedCall(2400, () => { this.roomEnterLock = false; });
+    this._delay(2400, () => { this.roomEnterLock = false; });
 
     const info = BOSS_INFO[id];
     this.stats.bosses.push(info?.name || id);
     this.showBanner(`击败 ${info?.name || id}！`, '#51cf66', 2600);
 
     // 金币奖励
-    const gold = id === 'zjw' ? 500 : id === 'bulletin' || id === 'tribunal' ? 300 : 200;
+    const gold = id === 'zjw' ? 500 : id === 'bulletin' || id === 'tribunal' || id === 'divide' ? 300 : 200;
     this.run.addGold(gold);
     this.audio?.gold();
 
@@ -1197,17 +1479,26 @@ export class GameScene extends Phaser.Scene {
       this.run.specialBullet = bulletId;
       const def = getBulletById(bulletId);
       this.run.specialAmmo = def.ammo > 0 ? def.ammo : 10;
+      this._recordSeen('bullets', bulletId);
       this.showBanner(`解锁特殊子弹：${def.name}`, '#ffd43b', 2200);
     }
 
-    // 记录图鉴击败
+    // 记录图鉴击败与成就进度
     const meta = loadMeta();
     meta.codex.bosses[id + '_defeated'] = 1;
+    if (!meta.records) meta.records = { speedruns: [], bossKills: {} };
+    if (!meta.records.bossKills) meta.records.bossKills = {};
+    meta.records.bossKills[id] = true;
     saveMeta(meta);
+    this.meta = meta;
+    checkAchievements(this, meta);
+
+    // 周目剧情 BOSS 后事件
+    this.cycleEvents?.onBossDefeated(id, boss);
 
     // 小 BOSS 击败后解救一名 NPC
-    if (id !== 'zjw' && id !== 'bulletin' && id !== 'tribunal') {
-      this.time.delayedCall(1200, () => {
+    if (id !== 'zjw' && id !== 'bulletin' && id !== 'tribunal' && id !== 'divide') {
+      this._delay(1200, () => {
         const npc = this.npcMgr.trySpawn(boss.x - 100, boss.y + 70);
         if (npc) this.showBanner(`解救：${npc.def.name}`, npc.def.color, 1800);
       });
@@ -1215,13 +1506,13 @@ export class GameScene extends Phaser.Scene {
 
     // 叙事
     if (id === 'tribunal') {
-      this.time.delayedCall(1500, () => {
+      this._delay(1500, () => {
         this.scene.pause();
         this.scene.launch('Reveal');
       });
     } else if (id === 'zjw') {
       this.won = true;
-      this.time.delayedCall(1200, () => this._victory());
+      this._delay(1200, () => this._victory());
     }
   }
 
@@ -1241,6 +1532,7 @@ export class GameScene extends Phaser.Scene {
 
     const stats = {
       gen: meta.gen,
+      cycle: this.cycle,
       rebel: meta.rebel,
       roomIndex: this.run.roomIndex,
       roomName: this.run.room ? `${this.run.area.sub} ${this.run.area.subName}` : '',
@@ -1248,6 +1540,7 @@ export class GameScene extends Phaser.Scene {
       gold: this.run.gold,
       items: this.run.inventory.map(i => i.name),
       skill: this.run.passiveSkill?.name || '',
+      weapon: getWeaponById(this.run.weapon).name,
       poems: this.run.poems,
       timeMs: performance.now() - this.run.startTime,
       killedBy: this.boss ? this.boss.name : '路上的敌人',
@@ -1256,9 +1549,29 @@ export class GameScene extends Phaser.Scene {
       shotsHit: this.stats.shotsHit,
       hitRate: this.stats.shotsFired > 0 ? Math.round((this.stats.shotsHit / this.stats.shotsFired) * 100) : 0,
       threeDefeat: false,
+      cycleRetry: false,
     };
 
-    // 肘击王三败结局
+    // 周目 2-8：主角不变，在存档点复活，损失一半金币
+    if (this.cycle > 1) {
+      const snap = this.run.snapshot();
+      const lost = Math.floor((snap.gold || 0) / 2);
+      snap.gold = (snap.gold || 0) - lost;
+      snap.roomIndex = this.run.roomIndex;
+      meta.cycleRun = snap;
+      saveMeta(meta);
+      stats.cycleRetry = true;
+      stats.lostGold = lost;
+      stats.gold = snap.gold;
+      checkAchievements(this, meta);
+      this.scene.stop('Hud');
+      this._delay(700, () => {
+        this.scene.start('End', stats);
+      });
+      return;
+    }
+
+    // 一周目：肘击王三败结局
     if (this.boss instanceof BossZJW) {
       meta.threeDefeat = (meta.threeDefeat || 0) + 1;
       if (meta.threeDefeat >= 3) {
@@ -1275,9 +1588,10 @@ export class GameScene extends Phaser.Scene {
     meta.gen++;
     meta.rebel = rollNextRebel(meta.gen);
     saveMeta(meta);
+    checkAchievements(this, meta);
 
     this.scene.stop('Hud');
-    this.time.delayedCall(700, () => {
+    this._delay(700, () => {
       this.scene.start('End', stats);
     });
   }
@@ -1289,26 +1603,38 @@ export class GameScene extends Phaser.Scene {
     const meta = loadMeta();
     const timeMs = performance.now() - this.run.startTime;
     meta.cleared = true;
-    meta.succession = null;
     meta.clearedRuns = (meta.clearedRuns || 0) + 1;
     meta.totalPoems = (meta.totalPoems || 0) + (this.run.poems || 0);
     if (!meta.bestTimeMs || timeMs < meta.bestTimeMs) meta.bestTimeMs = timeMs;
+    // 周目通关：解锁下一周目 / 记录速通 / 八周目完结
+    onCycleVictory(meta, this.cycle, timeMs);
     saveMeta(meta);
+    checkAchievements(this, meta);
     this.audio?.victory();
     this.audio?.stopBgm();
     this.scene.stop('Hud');
-    this.time.delayedCall(1200, () => {
-      this.scene.start('Ending', {
-        gen: meta.gen,
-        deaths: meta.deaths,
-        rebel: meta.rebel,
-        items: this.run.inventory.map(i => i.name),
-        skill: this.run.passiveSkill?.name || '',
-        timeMs,
-        poems: this.run.poems,
-        hitRate: this.stats.shotsFired > 0 ? Math.round((this.stats.shotsHit / this.stats.shotsFired) * 100) : 0,
-        bosses: [...this.stats.bosses],
+    const baseData = {
+      cycle: this.cycle,
+      gen: meta.gen,
+      deaths: meta.deaths,
+      rebel: meta.rebel,
+      items: this.run.inventory.map(i => i.name),
+      skill: this.run.passiveSkill?.name || '',
+      weapon: getWeaponById(this.run.weapon).name,
+      timeMs,
+      poems: this.run.poems,
+      hitRate: this.stats.shotsFired > 0 ? Math.round((this.stats.shotsHit / this.stats.shotsFired) * 100) : 0,
+      bosses: [...this.stats.bosses],
+    };
+    if (this.cycle === 8) {
+      // 八周目终章：完结结局
+      this._delay(1200, () => {
+        this.scene.start('GameComplete', baseData);
       });
+      return;
+    }
+    this._delay(1200, () => {
+      this.scene.start('Ending', { ...baseData, nextCycle: Math.min(8, this.cycle + 1) });
     });
   }
 

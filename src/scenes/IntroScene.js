@@ -48,6 +48,6 @@ export class IntroScene extends Phaser.Scene {
   _finish() {
     if (this.finishing) return;
     this.finishing = true;
-    this.scene.start('Game');
+    this.scene.start('WeaponSelect', { cycle: 1 });
   }
 }

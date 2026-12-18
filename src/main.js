@@ -15,6 +15,12 @@ import { CodexScene } from './scenes/CodexScene.js';
 import { CollectionScene } from './scenes/CollectionScene.js';
 import { SettingsScene } from './scenes/SettingsScene.js';
 import { AboutScene } from './scenes/AboutScene.js';
+import { WeaponSelectScene } from './scenes/WeaponSelectScene.js';
+import { CycleTransitionScene } from './scenes/CycleTransitionScene.js';
+import { GameCompleteScene } from './scenes/GameCompleteScene.js';
+import { AchievementsScene } from './scenes/AchievementsScene.js';
+import { LeaderboardScene } from './scenes/LeaderboardScene.js';
+import { CycleSelectScene } from './scenes/CycleSelectScene.js';
 
 const audio = new AudioSystem();
 audio.init();
@@ -46,6 +52,8 @@ const config = {
     BootScene, MenuScene, IntroScene, GameScene, HudScene, PauseScene,
     EndScene, InheritScene, RevealScene, EndingScene, CodexScene, CollectionScene,
     SettingsScene, AboutScene,
+    WeaponSelectScene, CycleTransitionScene, GameCompleteScene,
+    AchievementsScene, LeaderboardScene, CycleSelectScene,
   ],
 };
 

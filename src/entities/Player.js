@@ -20,6 +20,17 @@ export class Player {
     this.stunUntil = 0;
     this.shield = 0;
     this.hasRevive = false;
+    // v1.5 / v2.0 扩展属性
+    this.nextBonus = 0;       // 下 N 发增伤
+    this.nextCrit = 0;        // 下 N 发必暴击
+    this.critChance = 0;      // 暴击率
+    this.critMult = 2;        // 暴击倍率
+    this.nextPierce = 0;      // 下 N 发穿透
+    this.nextSpread = 0;      // 下 N 发三向散射
+    this.pierceStart = 0;     // 所有子弹额外穿透
+    this.dodgeChance = 0;     // 闪避率
+    this.slowAura = 0;        // 附近敌人减速系数
+    this.hpLocked = false;    // 周目血条封锁
     this.facingX = 1;
     this.facingDir = { x: 1, y: 0 };
     this.lastFireAt = 0;
@@ -88,6 +99,12 @@ export class Player {
 
   takeDamage(now, amount = 1) {
     if (now < this.invincibleUntil) return false;
+    // 被动「闪避」：概率完全闪避
+    if (this.dodgeChance && Math.random() < this.dodgeChance) {
+      this.invincibleUntil = now + 260;
+      this.scene?.showBanner?.('闪避！', '#74c0fc', 700);
+      return false;
+    }
     if (this.shield > 0) {
       this.shield--;
       this.invincibleUntil = now + 600;

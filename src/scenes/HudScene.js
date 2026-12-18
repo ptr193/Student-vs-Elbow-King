@@ -3,7 +3,7 @@ import { W, H } from '../core/constants.js';
 import { FONT, textStyle } from '../core/ui.js';
 import { rebelDisplay } from '../core/save.js';
 import { loadMeta } from '../core/save.js';
-import { getBulletById } from '../systems/RunManager.js';
+import { getBulletById, getWeaponById } from '../systems/RunManager.js';
 
 // HUD 覆盖层：血量 / 起义军 / 金币 / 章节 / 道具栏 / BOSS 血条 / 对话 / 抽查
 export class HudScene extends Phaser.Scene {
@@ -78,6 +78,12 @@ export class HudScene extends Phaser.Scene {
     // 噪音/受击遮罩
     this.noiseOverlay = this.add.rectangle(W / 2, H / 2, W, H, 0x8866cc, 0).setDepth(25);
     this.hurtOverlay = this.add.rectangle(W / 2, H / 2, W, H, 0xff2b2b, 0).setDepth(26);
+    // 周目色调 / 黑暗层 / 追击抓捕遮罩
+    this.tintOverlay = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0).setDepth(2);
+    this.darkOverlay = this.add.image(W / 2, H / 2, 'fx_darkness').setDisplaySize(W, H).setDepth(3).setVisible(false);
+    this.catchBg = this.add.rectangle(W / 2, H / 2, W, H, 0x3a0000, 0).setDepth(40);
+    this.catchText = this.add.text(W / 2, H / 2, '', textStyle(42, '#ff8787', { fontStyle: 'bold', align: 'center', wordWrap: { width: 1000 } }))
+      .setOrigin(0.5).setDepth(41).setVisible(false);
 
     // 抽查答题
     this.quizGroup = null;
@@ -101,12 +107,10 @@ export class HudScene extends Phaser.Scene {
     this.hpText.setText(`${g.player.hp} / ${g.player.maxHp}`);
     this.heartIcon.setVisible(g.player.hp > 0);
 
-    // 起义军（每 30 帧刷新一次存档，避免每帧解析 localStorage）
+    // 起义军（每 30 帧刷新一次存档，避免每帧解析 localStorage；周目立即生效）
     this._frame = (this._frame || 0) + 1;
-    if (!this._rebelStr || this._frame % 30 === 0) {
-      this._rebelStr = rebelDisplay(loadMeta());
-    }
-    this.rebelText.setText(this._rebelStr);
+    if (!this._metaCache || this._frame % 30 === 0) this._metaCache = loadMeta();
+    this.rebelText.setText(rebelDisplay({ ...this._metaCache, cycle: g.cycle || 1 }));
 
     // 金币
     this.goldText.setText(`${g.run.gold}`);
@@ -119,8 +123,9 @@ export class HudScene extends Phaser.Scene {
     }
     this.roomText.setText(`第 ${g.run.roomIndex + 1} 间`);
 
-    // 技能 / 子弹
-    this.skillText.setText(`被动：${g.run.passiveSkill?.name || '—'}`);
+    // 武器 / 技能 / 子弹
+    const wdef = getWeaponById(g.run.weapon);
+    this.skillText.setText(`武器：${wdef.name} · 被动：${g.run.passiveSkill?.name || '—'}`);
     const bdef = getBulletById(g.run.specialBullet);
     if (g.run.specialBullet === 'normal') {
       this.bulletText.setText('特殊弹：—');
@@ -186,6 +191,24 @@ export class HudScene extends Phaser.Scene {
       this.hurtOverlay.setFillStyle(0xff2b2b, 0.22 * k);
     } else {
       this.hurtOverlay.setFillStyle(0xff2b2b, 0);
+    }
+
+    // 周目画面色调
+    const tint = g.cfg?.tint;
+    if (tint) this.tintOverlay.setFillStyle(tint, g.cycle === 8 ? 0.22 : 0.16);
+    else this.tintOverlay.setFillStyle(0x000000, 0);
+
+    // 黑暗层
+    this.darkOverlay.setVisible(g.run?.room?.variant === 'dark');
+
+    // 追击同学抓捕动画
+    if (g.catchAnim && now < g.catchAnim.until) {
+      this.catchBg.setFillStyle(0x3a0000, 0.32 + 0.08 * Math.sin(now / 90));
+      this.catchText.setVisible(true).setText(g.catchAnim.text);
+      this.catchText.setPosition(W / 2 + (Math.random() - 0.5) * 8, H / 2 + (Math.random() - 0.5) * 8);
+    } else {
+      this.catchBg.setFillStyle(0x3a0000, 0);
+      this.catchText.setVisible(false);
     }
 
     // 抽查答题

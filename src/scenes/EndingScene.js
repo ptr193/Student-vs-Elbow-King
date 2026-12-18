@@ -165,10 +165,10 @@ export class EndingScene extends Phaser.Scene {
         .setOrigin(0.5);
     } else {
       const lines = [
-        `起义军：${rebel.name}（${rebel.gender}）　第 ${d.gen || 1} 任`,
+        `第 ${d.cycle || 1} 周目 · 起义军：${rebel.name}（${rebel.gender}）　第 ${d.gen || 1} 任`,
         `传承代数（累计倒下）：${deaths} 次`,
         `携带装备：${(d.items && d.items.length) ? d.items.join('、') : '无'}`,
-        `被动技能：${d.skill || '—'}`,
+        `武器：${d.weapon || '—'}　被动技能：${d.skill || '—'}`,
         `击败 BOSS：${(d.bosses && d.bosses.length) ? d.bosses.join('、') : '无'}`,
         `命中率：${d.hitRate ?? 0}%　背诵诗句：${d.poems || 0} 首`,
         `通关时间：${mm}:${ss}`,
@@ -181,9 +181,11 @@ export class EndingScene extends Phaser.Scene {
       this.add.text(W / 2, 412, '这不是一个英雄的故事，这是所有人的故事。', textStyle(16, '#adb5bd', { fontStyle: 'italic' })).setOrigin(0.5);
     }
 
-    addButton(this, W / 2 - 150, 540, 260, 56, '再战一局', () => {
+    const nextCycle = d.abandoned ? null : (d.nextCycle || ((d.cycle || 1) < 8 ? (d.cycle || 1) + 1 : null));
+    addButton(this, W / 2 - 150, 540, 260, 56, nextCycle ? `进入第 ${nextCycle} 周目` : '再战一局', () => {
       this.audio?.stopBgm();
-      this.scene.start('Game');
+      if (nextCycle) this.scene.start('CycleTransition', { next: nextCycle });
+      else this.scene.start('Game');
     }, { primary: true, fontSize: 22 });
     addButton(this, W / 2 + 150, 540, 260, 56, '返回主菜单', () => {
       this.audio?.stopBgm();

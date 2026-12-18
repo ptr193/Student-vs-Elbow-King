@@ -403,6 +403,144 @@ function drawZJW(phase, frame) {
   return p.c;
 }
 
+
+// ===== v1.5 小 BOSS：监工（监视 / 被人盯着）=====
+function drawOverseer(phase) {
+  const p = new Px(124, 148);
+  const bob = phase === 2 ? 1 : 0;
+  p.shadow(62, 140, 40, 8, 0.4);
+  // 三脚支架
+  p.line(62, 84 + bob, 34, 138, '#3b4252', 6);
+  p.line(62, 84 + bob, 90, 138, '#3b4252', 6);
+  p.line(62, 84 + bob, 62, 136, '#2b303c', 5);
+  p.ell(34, 138, 6, 4, '#232833'); p.ell(90, 138, 6, 4, '#232833'); p.ell(62, 136, 6, 4, '#232833');
+  // 机身（监控头）
+  p.roundRect(24, 20 + bob, 76, 66, 12, '#2b303c');
+  p.roundRect(27, 23 + bob, 70, 60, 10, phase === 2 ? '#3d4a63' : '#49546b');
+  p.rect(30, 26 + bob, 64, 6, '#6b7a99');
+  p.rect(30, 74 + bob, 64, 5, '#232833');
+  // 大镜头眼
+  p.ell(62, 50 + bob, 26, 24, '#12161f');
+  p.ell(62, 50 + bob, 21, 19, phase === 2 ? '#7a1a1a' : '#1f3a5c');
+  p.ell(62, 50 + bob, 14, 13, phase === 2 ? '#ff4d4d' : '#4dabf7');
+  p.ell(62, 50 + bob, 8, 7, '#0d1018');
+  p.ell(57, 45 + bob, 5, 4, '#ffffff');
+  p.ell(66, 55 + bob, 2, 2, '#ffffff');
+  // 镜头圈
+  p.ell(62, 50 + bob, 25, 23, 'rgba(0,0,0,0)');
+  p.line(38, 32 + bob, 48, 42 + bob, '#ffffff', 2);
+  // 顶部扫描天线
+  p.rect(58, 6 + bob, 8, 16, '#2b303c');
+  p.rect(60, 4 + bob, 4, 6, phase === 2 ? '#ff4d4d' : '#ffd43b');
+  p.rect(48, 10 + bob, 28, 5, '#3b4252');
+  p.px(49, 11 + bob, phase === 2 ? '#ff8787' : '#4dabf7');
+  p.px(75, 11 + bob, phase === 2 ? '#ff8787' : '#4dabf7');
+  // 侧边小镜头（二阶段分裂）
+  if (phase === 2) {
+    p.ell(20, 42 + bob, 8, 8, '#2b303c'); p.ell(20, 42 + bob, 5, 5, '#ff4d4d'); p.ell(20, 42 + bob, 2, 2, '#0d1018');
+    p.ell(104, 42 + bob, 8, 8, '#2b303c'); p.ell(104, 42 + bob, 5, 5, '#ff4d4d'); p.ell(104, 42 + bob, 2, 2, '#0d1018');
+    // 裂纹
+    p.line(38, 24 + bob, 50, 34 + bob, '#12161f', 2);
+    p.line(86, 68 + bob, 74, 60 + bob, '#12161f', 2);
+  } else {
+    // 指示灯
+    p.px(32, 34 + bob, '#51cf66'); p.px(36, 34 + bob, '#51cf66'); p.px(32, 38 + bob, '#ffd43b');
+  }
+  // 下方线缆
+  p.line(46, 86 + bob, 40, 104 + bob, '#1c2028', 3);
+  p.line(78, 86 + bob, 84, 100 + bob, '#1c2028', 3);
+  p.outline(OUT);
+  return p.c;
+}
+
+// ===== v1.5 小 BOSS：广播站（公开点名 / 公开处刑）=====
+function drawBroadcast(phase) {
+  const p = new Px(124, 148);
+  const bob = phase === 2 ? 1 : 0;
+  p.shadow(62, 140, 38, 8, 0.4);
+  // 底座
+  p.roundRect(38, 122, 48, 16, 4, '#3b2f2a');
+  p.roundRect(42, 124, 40, 12, 3, '#5a463c');
+  // 塔身
+  p.roundRect(50, 66 + bob, 24, 58, 4, '#4a3a32');
+  p.roundRect(52, 68 + bob, 20, 54, 3, '#6b5448');
+  p.rect(54, 72 + bob, 16, 4, '#8a6e5e');
+  // 喇叭口（大喇叭，朝右）
+  p.poly([[62, 34 + bob], [104, 16 + bob], [112, 66 + bob], [62, 74 + bob]], '#2f3b54');
+  p.poly([[64, 38 + bob], [101, 22 + bob], [107, 62 + bob], [64, 70 + bob]], '#49546b');
+  p.ell(106, 41 + bob, 9, 25, '#1c2333');
+  p.ell(106, 41 + bob, 5, 18, phase === 2 ? '#ff922b' : '#4dabf7');
+  p.ell(106, 41 + bob, 2, 8, '#ffffff');
+  // 喇叭口高光
+  p.line(68, 40 + bob, 100, 26 + bob, '#7a8bb0', 2);
+  // 左侧小喇叭
+  p.poly([[48, 42 + bob], [22, 32 + bob], [18, 60 + bob], [48, 66 + bob]], '#2f3b54');
+  p.poly([[47, 45 + bob], [25, 36 + bob], [22, 57 + bob], [47, 63 + bob]], '#49546b');
+  p.ell(21, 46 + bob, 6, 14, '#1c2333');
+  p.ell(21, 46 + bob, 3, 9, phase === 2 ? '#ff922b' : '#4dabf7');
+  // 顶部天线 + 信号灯
+  p.rect(60, 4 + bob, 4, 30, '#2b303c');
+  p.rect(56, 22 + bob, 12, 4, '#3b4252');
+  p.ell(62, 6 + bob, 5, 5, phase === 2 ? '#ff4d4d' : '#ffd43b');
+  p.px(60, 4 + bob, '#ffffff');
+  // 声波弧线
+  const waveColor = phase === 2 ? '#ff922b' : '#74c0fc';
+  p.line(116, 28 + bob, 122, 41 + bob, waveColor, 2);
+  p.line(122, 41 + bob, 116, 54 + bob, waveColor, 2);
+  if (phase === 2) {
+    p.line(120, 22 + bob, 123, 41 + bob, waveColor, 2);
+    p.line(123, 41 + bob, 120, 60 + bob, waveColor, 2);
+    // 裂纹
+    p.line(58, 84 + bob, 66, 96 + bob, '#1c1512', 2);
+    p.line(66, 96 + bob, 60, 110 + bob, '#1c1512', 2);
+  }
+  // 指示灯
+  for (let i = 0; i < 4; i++) {
+    p.rect(56 + i * 4, 102 + bob, 3, 4, i < (phase === 2 ? 4 : 2) ? '#ffd43b' : '#2b303c');
+  }
+  p.outline(OUT);
+  return p.c;
+}
+
+// ===== v2.0 六周目关卡 BOSS：一生分水岭（巨大的刀形剪影）=====
+function drawDivide(phase) {
+  const p = new Px(150, 150);
+  const bob = phase === 2 ? 1 : 0;
+  p.shadow(75, 142, 48, 8, 0.42);
+  // 身后的门楣
+  p.roundRect(20, 6, 110, 16, 4, '#1a1d26');
+  p.roundRect(24, 8, 102, 8, 3, phase === 2 ? '#4a1a1a' : '#2f3647');
+  // 披风 / 剪影身躯
+  p.poly([[52, 54 + bob], [98, 54 + bob], [110, 140], [40, 140]], '#10131b');
+  p.poly([[56, 58 + bob], [94, 58 + bob], [102, 134], [48, 134]], phase === 2 ? '#2a1014' : '#1c2330');
+  // 兜帽头
+  p.ell(75, 42 + bob, 20, 20, '#10131b');
+  p.ell(75, 43 + bob, 15, 15, '#1c2330');
+  // 发光眼
+  const eye = phase === 2 ? '#ff4d4d' : '#e9ecef';
+  p.rect(65, 41 + bob, 7, 4, eye); p.rect(79, 41 + bob, 7, 4, eye);
+  p.px(66, 42 + bob, '#ffffff'); p.px(80, 42 + bob, '#ffffff');
+  // 巨型刀（竖立在身前）
+  p.poly([[106, 10 + bob], [118, 14 + bob], [112, 108 + bob], [104, 122 + bob], [98, 108 + bob]], '#232a38');
+  p.poly([[108, 16 + bob], [115, 18 + bob], [110, 104 + bob], [104, 114 + bob], [101, 104 + bob]], '#8d99ae');
+  p.line(110, 20 + bob, 106, 104 + bob, '#f8f9fa', 2);
+  if (phase === 2) {
+    p.line(108, 24 + bob, 112, 60 + bob, '#ff4d4d', 2);
+    p.line(112, 60 + bob, 106, 96 + bob, '#ff4d4d', 2);
+    // 第二把刀（横在身后）
+    p.poly([[30, 96], [58, 92], [58, 100], [30, 104]], '#232a38');
+    p.poly([[32, 97], [56, 94], [56, 98], [32, 101]], '#adb5bd');
+  }
+  // 刀柄
+  p.rect(102, 120 + bob, 12, 16, '#3b2f2a');
+  p.rect(98, 118 + bob, 20, 5, '#b8860b');
+  // 刀气光晕
+  p.line(116, 18 + bob, 120, 60 + bob, phase === 2 ? '#ff4d4d' : '#ffffff', 1);
+  p.line(120, 60 + bob, 114, 106 + bob, phase === 2 ? '#ff4d4d' : '#ffffff', 1);
+  p.outline(OUT);
+  return p.c;
+}
+
 export function drawBossTextures() {
   const out = {};
   const pair = (key, fn) => {
@@ -417,5 +555,12 @@ export function drawBossTextures() {
   pair('boss_tribunal', drawTribunal);
   pair('boss_zjw1', f => drawZJW(1, f));
   pair('boss_zjw2', f => drawZJW(2, f));
+  // v1.5 / v2.0 新增
+  pair('boss_overseer', f => drawOverseer(f + 1));
+  pair('boss_overseer2', f => drawOverseer(2));
+  pair('boss_broadcast', f => drawBroadcast(f + 1));
+  pair('boss_broadcast2', f => drawBroadcast(2));
+  pair('boss_divide', f => drawDivide(f + 1));
+  pair('boss_divide2', f => drawDivide(2));
   return out;
 }

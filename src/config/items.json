@@ -7,5 +7,15 @@
   { "id": "shredded_paper", "name": "碎纸", "effect": "slowZone", "value": 1, "rarity": "普通", "desc": "在当前位置放置减速区域，敌人经过减速", "icon": "item_shredded_paper" },
   { "id": "paperclip", "name": "回形针", "effect": "heal1", "value": 1, "rarity": "普通", "desc": "回复 1 格血", "icon": "item_paperclip" },
   { "id": "paperweight", "name": "压纸石", "effect": "shield1", "value": 1, "rarity": "稀有", "desc": "获得临时护盾，抵挡 1 次攻击", "icon": "item_paperweight" },
+  { "id": "fountain_pen", "name": "钢笔", "effect": "next4Pierce", "value": 4, "rarity": "稀有", "desc": "下 4 发子弹穿透敌人", "icon": "item_fountain_pen" },
+  { "id": "highlighter", "name": "荧光笔", "effect": "next3Spread", "value": 3, "rarity": "稀有", "desc": "下 3 发子弹变为三向散射", "icon": "item_highlighter" },
+  { "id": "sand_timer", "name": "沙漏", "effect": "globalSlow", "value": 4000, "rarity": "稀有", "desc": "4 秒内全场敌人减速 50%", "icon": "item_sand_timer" },
+  { "id": "correction_tape", "name": "涂改带", "effect": "clearBullets", "value": 1, "rarity": "普通", "desc": "清除场上所有敌方弹幕", "icon": "item_correction_tape" },
+  { "id": "sticky_note", "name": "便利贴", "effect": "freezeAll", "value": 2000, "rarity": "稀有", "desc": "定住场上所有敌人 2 秒", "icon": "item_sticky_note" },
+  { "id": "stapler", "name": "订书机", "effect": "next5BonusDamage", "value": 1, "rarity": "稀有", "desc": "下 5 发子弹伤害翻倍", "icon": "item_stapler" },
+  { "id": "compass", "name": "圆规", "effect": "critChance", "value": 0.15, "rarity": "普通", "desc": "本局暴击率 +15%", "icon": "item_compass" },
+  { "id": "notebook", "name": "笔记本", "effect": "maxHpUp", "value": 1, "rarity": "史诗", "desc": "最大血量 +1（周目血锁下无效）", "icon": "item_notebook" },
+  { "id": "battery", "name": "电池", "effect": "ammoRefill", "value": 10, "rarity": "普通", "desc": "特殊子弹弹药 +10", "icon": "item_battery" },
+  { "id": "alarm_clock", "name": "闹钟", "effect": "globalSlow", "value": 6000, "rarity": "史诗", "desc": "6 秒内全场敌人减速 50%", "icon": "item_alarm_clock" },
   { "id": "faith", "name": "信念", "effect": "attackDouble", "value": 2, "rarity": "传说", "desc": "攻击力翻倍——你不再是一个人在战斗", "icon": "item_faith" }
 ]

@@ -132,6 +132,125 @@ function drawItemHi(kind) {
       p.outline(OUT);
       break;
     }
+    case 'fountain_pen': {
+      // 钢笔
+      p.poly([[20, 3], [26, 8], [13, 25], [8, 27], [9, 22]], '#1b2a4a');
+      p.poly([[19, 4], [24, 8], [12, 23], [10, 24], [11, 21]], '#2f4f8a');
+      p.line(20, 7, 12, 19, '#74c0fc', 1);
+      p.poly([[8, 22], [12, 24], [7, 29]], '#ffd43b');
+      p.px(9, 26, '#fff3bf');
+      p.rect(21, 4, 4, 4, '#b8860b');
+      p.px(22, 5, '#ffe066');
+      p.outline(OUT);
+      break;
+    }
+    case 'highlighter': {
+      // 荧光笔
+      p.poly([[8, 20], [16, 4], [25, 8], [17, 24]], '#e6b800');
+      p.poly([[10, 20], [17, 6], [23, 9], [16, 22]], '#ffd43b');
+      p.poly([[8, 20], [17, 24], [15, 28], [6, 24]], '#495057');
+      p.rect(17, 5, 8, 5, '#ff922b');
+      p.line(13, 13, 20, 16, '#fff3bf', 2);
+      p.outline(OUT);
+      break;
+    }
+    case 'sand_timer': {
+      // 沙漏
+      p.rect(8, 4, 16, 3, '#8a5a2b');
+      p.rect(8, 25, 16, 3, '#8a5a2b');
+      p.rect(10, 6, 2, 20, '#b8860b');
+      p.rect(20, 6, 2, 20, '#b8860b');
+      p.poly([[12, 7], [20, 7], [16, 15]], '#a5d8ff');
+      p.poly([[12, 25], [20, 25], [16, 17]], '#ffd43b');
+      p.poly([[14, 9], [18, 9], [16, 14]], '#e9ecef');
+      p.rect(15, 15, 2, 4, '#ffa94d');
+      p.ell(16, 23, 3, 2, '#ffd43b');
+      p.outline(OUT);
+      break;
+    }
+    case 'correction_tape': {
+      // 涂改带
+      p.roundRect(5, 10, 22, 16, 4, '#495057');
+      p.roundRect(6, 11, 20, 14, 3, '#dee2e6');
+      p.ell(13, 18, 5, 5, '#adb5bd');
+      p.ell(13, 18, 3, 3, '#ffffff');
+      p.poly([[25, 14], [30, 16], [30, 20], [25, 21]], '#f8f9fa');
+      p.line(26, 16, 30, 17, '#ced4da', 1);
+      p.rect(8, 13, 3, 2, '#ffffff');
+      p.outline(OUT);
+      break;
+    }
+    case 'sticky_note': {
+      // 便利贴
+      p.poly([[7, 6], [25, 5], [26, 23], [21, 27], [8, 26]], '#b08a00');
+      p.poly([[8, 7], [24, 6], [25, 22], [20, 26], [9, 25]], '#ffe066');
+      p.poly([[20, 26], [25, 22], [24, 18]], '#ffd43b');
+      p.line(11, 11, 21, 10, '#8a6a00', 1);
+      p.line(11, 15, 21, 14, '#8a6a00', 1);
+      p.line(11, 19, 17, 18, '#8a6a00', 1);
+      p.ell(16, 7, 2, 2, '#e03131');
+      p.outline(OUT);
+      break;
+    }
+    case 'stapler': {
+      // 订书机
+      p.poly([[5, 22], [27, 12], [28, 16], [8, 27]], '#495057');
+      p.poly([[6, 18], [25, 9], [27, 13], [8, 23]], '#adb5bd');
+      p.rect(7, 24, 22, 3, '#212529');
+      p.rect(22, 15, 4, 3, '#e03131');
+      p.line(10, 19, 22, 13, '#dee2e6', 1);
+      p.outline(OUT);
+      break;
+    }
+    case 'compass': {
+      // 圆规
+      p.line(16, 4, 8, 27, '#adb5bd', 3);
+      p.line(16, 4, 24, 27, '#868e96', 3);
+      p.line(16, 4, 8, 27, '#dee2e6', 1);
+      p.ell(16, 5, 4, 4, '#495057');
+      p.ell(16, 5, 2, 2, '#ffd43b');
+      p.poly([[8, 25], [6, 30], [10, 28]], '#ffd43b');
+      p.rect(18, 20, 6, 2, '#ffd43b');
+      p.poly([[24, 26], [26, 30], [22, 28]], '#e03131');
+      p.outline(OUT);
+      break;
+    }
+    case 'notebook': {
+      // 笔记本
+      p.roundRect(7, 5, 18, 23, 2, '#4a2f15');
+      p.roundRect(8, 6, 16, 21, 2, '#8a5a2b');
+      p.rect(9, 7, 3, 19, '#5c3a1a');
+      p.rect(13, 9, 9, 2, '#f1f3f5');
+      p.rect(13, 13, 9, 2, '#f1f3f5');
+      p.rect(13, 17, 6, 2, '#f1f3f5');
+      p.rect(22, 7, 3, 9, '#e03131');
+      for (let i = 0; i < 3; i++) p.px(9, 9 + i * 6, '#adb5bd');
+      p.outline(OUT);
+      break;
+    }
+    case 'battery': {
+      // 电池
+      p.roundRect(10, 8, 12, 20, 2, '#2b303c');
+      p.roundRect(11, 9, 10, 18, 2, '#51cf66');
+      p.rect(13, 5, 6, 4, '#adb5bd');
+      p.poly([[18, 11], [13, 18], [16, 18], [14, 24], [20, 16], [17, 16]], '#fff3bf');
+      p.line(13, 11, 13, 23, '#a9e34b', 1);
+      p.outline(OUT);
+      break;
+    }
+    case 'alarm_clock': {
+      // 闹钟
+      p.ell(9, 8, 5, 4, '#e03131'); p.ell(23, 8, 5, 4, '#e03131');
+      p.rect(14, 2, 4, 4, '#495057');
+      p.ellTone(16, 17, 11, 11, ['#f8f9fa', '#dee2e6', '#adb5bd', '#6c757d']);
+      p.ell(16, 17, 8, 8, '#fff3bf');
+      p.line(16, 17, 16, 11, '#212529', 2);
+      p.line(16, 17, 21, 19, '#e03131', 2);
+      p.ell(16, 17, 1, 1, '#212529');
+      p.rect(9, 28, 4, 2, '#495057'); p.rect(19, 28, 4, 2, '#495057');
+      p.outline(OUT);
+      break;
+    }
     case 'faith':
     default: {
       // 信念（金色光芒十字）
@@ -350,9 +469,31 @@ function drawDoorHi(open) {
   return p.c;
 }
 
+function drawBladeHi() {
+  const p = new Px(30, 14);
+  p.poly([[2, 7], [20, 2], [29, 7], [20, 12]], '#2b303c');
+  p.poly([[4, 7], [20, 4], [26, 7], [20, 10]], '#f8f9fa');
+  p.line(6, 7, 24, 7, '#ffffff', 1);
+  p.px(26, 7, '#74c0fc');
+  p.outline(OUT);
+  return p.c;
+}
+
+function drawCommaHi() {
+  const p = new Px(16, 16);
+  p.ell(8, 6, 5, 5, '#d9480f');
+  p.ell(8, 6, 4, 4, '#ff922b');
+  p.poly([[10, 9], [12, 10], [8, 15], [6, 14]], '#d9480f');
+  p.px(6, 4, '#fff4e6');
+  p.outline(OUT);
+  return p.c;
+}
+
 export function drawPropTextures() {
   const out = {};
-  ['ink_bottle', 'red_pen', 'draft_paper', 'eraser', 'stamp', 'shredded_paper', 'paperclip', 'paperweight', 'faith'].forEach(k => {
+  ['ink_bottle', 'red_pen', 'draft_paper', 'eraser', 'stamp', 'shredded_paper', 'paperclip', 'paperweight',
+    'fountain_pen', 'highlighter', 'sand_timer', 'correction_tape', 'sticky_note', 'stapler', 'compass',
+    'notebook', 'battery', 'alarm_clock', 'faith'].forEach(k => {
     out['item_' + k] = drawItemHi(k);
   });
   out.bullet_player = drawOrb(22, ['#fff9db', '#ffe066', '#ffd43b', '#e67700'], '#ffd43b88');
@@ -362,6 +503,13 @@ export function drawPropTextures() {
   out.bullet_paper = drawBulletPaper();
   out.bullet_staple = drawStapleHi();
   out.bullet_cross = drawCrossHi();
+  // v1.5 新增子弹外观
+  out.bullet_heavy = drawOrb(26, ['#f3d9ff', '#d0bfff', '#9775fa', '#5f3dc4'], '#9775fa88');
+  out.bullet_homing = drawOrb(16, ['#e3fafc', '#99e9f2', '#22b8cf', '#0b7285'], '#22b8cf88');
+  out.bullet_bomb = drawOrb(20, ['#fff4e6', '#ffc078', '#ff922b', '#d9480f'], '#ff922b88');
+  out.bullet_blade = drawBladeHi();
+  out.bullet_punct_comma = drawCommaHi();
+  out.bullet_punct_period = drawOrb(14, ['#fff4e6', '#ffc078', '#f08c00', '#b45309'], '#f08c0088');
   out.p_spark = drawSparkHi();
   out.fx_muzzle = drawMuzzleHi();
   out.fx_hit = drawHitHi();

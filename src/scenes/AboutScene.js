@@ -10,7 +10,7 @@ export class AboutScene extends Phaser.Scene {
     this.add.text(W / 2, 60, '关 于', textStyle(40, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
 
     const lines = [
-      '大战肘击王 · 起义军的最后一战',
+      '大战肘击王 · 起义军的最后一战（v2.0 周目剧情完整版）',
       '',
       '俯视角双摇杆射击肉鸽。玩家扮演被推上战场的起义军，',
       '在几乎不可能获胜的战争中一路向前，挑战肘击王。',
@@ -19,14 +19,16 @@ export class AboutScene extends Phaser.Scene {
       '  移动：WASD / 方向键 / 左半屏虚拟摇杆',
       '  射击：鼠标左键 / 空格 / J / 右半屏虚拟摇杆（自动瞄准）',
       '  道具：1 / 2 / 3 或点击右下角道具栏',
-      '  切换特殊弹：Q',
-      '  暂停：ESC / 右上角暂停按钮',
+      '  切换特殊弹：Q　　暂停：ESC / 右上角暂停按钮',
       '',
-      '死亡不是终点——下一任起义军会接过你的装备继续前进。',
+      '内容：3 大章 5 区域 · 6 杂兵 + 6 精英怪 · 6 小 BOSS + 3 关卡 BOSS + 肘击王',
+      '      4 种武器 · 18 种道具 · 8 种特殊子弹 · 15 种被动技能 · 20 个成就',
+      '      黑暗层 / 挑战层 / 宝箱层 / 分岔路 · 死亡传承 · 三败结局',
+      '      八周目剧情：虚影引路 · 同学追击 · 未来妻子 · 一生分水岭 · 回忆重放 · 完结',
       '',
-      '素材：Kenney (CC0) UI 套件 / 图标 / 界面音效；角色与场景为程序化生成。',
+      '素材：Kenney (CC0) UI 套件 / 图标 / 界面音效；角色、场景、音效与音乐均为程序化生成。',
     ];
-    this.add.text(220, 130, lines.join('\n'), textStyle(18, '#dee2e6', { lineSpacing: 8 })).setOrigin(0, 0);
+    this.add.text(150, 120, lines.join('\n'), textStyle(16, '#dee2e6', { lineSpacing: 7 })).setOrigin(0, 0);
 
     addButton(this, 100, H - 46, 140, 44, '返回', () => this.scene.start('Menu'), { fontSize: 18 });
   }
