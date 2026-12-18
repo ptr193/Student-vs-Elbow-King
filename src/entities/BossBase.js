@@ -1,0 +1,73 @@
+// BOSS 基类：阶段血量、受击、精灵同步
+export class BossBase {
+  constructor(scene, opts) {
+    this.scene = scene;
+    this.id = opts.id;
+    this.name = opts.name;
+    this.color = opts.color;
+    this.hpList = opts.hpList;
+    this.phase = 1;
+    this.maxPhase = opts.hpList.length;
+    this.hp = opts.hpList[0];
+    this.hpMax = this.hp;
+    this.x = opts.x;
+    this.y = opts.y;
+    this.homeX = opts.x;
+    this.homeY = opts.y;
+    this.w = opts.w;
+    this.h = opts.h;
+    this.defeated = false;
+    this.flashUntil = 0;
+    this.spawnAt = performance.now();
+    this.texture = opts.texture;
+    this.sprite = scene.add.image(this.x, this.y, this.texture)
+      .setDisplaySize(this.w * 1.3, this.h * 1.3)
+      .setDepth(70 + this.y * 0.01);
+  }
+
+  getHitBox() {
+    return { x: this.x - this.w / 2, y: this.y - this.h / 2, w: this.w, h: this.h };
+  }
+
+  takeHit(dmg, now) {
+    if (this.defeated) return;
+    if (now < (this.invulnUntil || 0)) return;
+    this.hp -= dmg;
+    this.flashUntil = now + 100;
+    if (this.hp <= 0) {
+      if (this.phase < this.maxPhase) this._nextPhase(now);
+      else this._defeat(now);
+    }
+  }
+
+  _nextPhase(now) {
+    this.phase++;
+    this.hpMax = this.hpList[this.phase - 1];
+    this.hp = this.hpMax;
+    this.onPhase(now);
+    this.scene.audio?.phaseChange();
+    this.scene.showBanner(`${this.name} · 第 ${this.phase} 阶段`, this.color);
+  }
+
+  _defeat(now) {
+    this.defeated = true;
+    this.sprite.setTint(0x555555);
+    this.scene.onBossDefeated(this.id, this);
+  }
+
+  onPhase(now) {}
+
+  update(dt, now, player) {}
+
+  syncSprite(now) {
+    this.sprite.setPosition(this.x, this.y);
+    this.sprite.setDepth(70 + this.y * 0.01);
+    if (now < this.flashUntil) this.sprite.setTint(0xffffff);
+    else if (!this.defeated) this.sprite.clearTint();
+  }
+
+  destroy() {
+    this.sprite?.destroy();
+    this.sprite = null;
+  }
+}

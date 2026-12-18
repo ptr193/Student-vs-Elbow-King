@@ -1,62 +1,62 @@
 import Phaser from 'phaser';
+import { W, H } from './core/constants.js';
+import { AudioSystem } from './core/audio.js';
 import { BootScene } from './scenes/BootScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
-import { OpeningNarrativeScene } from './scenes/OpeningNarrativeScene.js';
+import { IntroScene } from './scenes/IntroScene.js';
 import { GameScene } from './scenes/GameScene.js';
-import { UIScene } from './scenes/UIScene.js';
+import { HudScene } from './scenes/HudScene.js';
+import { PauseScene } from './scenes/PauseScene.js';
 import { EndScene } from './scenes/EndScene.js';
-import { EndingCrawlScene } from './scenes/EndingCrawlScene.js';
-import { SuccessionScene } from './scenes/SuccessionScene.js';
+import { InheritScene } from './scenes/InheritScene.js';
+import { EndingScene } from './scenes/EndingScene.js';
 import { CodexScene } from './scenes/CodexScene.js';
 import { CollectionScene } from './scenes/CollectionScene.js';
+import { SettingsScene } from './scenes/SettingsScene.js';
 import { AboutScene } from './scenes/AboutScene.js';
-import { CycleTransitionScene } from './scenes/CycleTransitionScene.js';
-import { AchievementScene } from './scenes/AchievementScene.js';
-import { WeaponSelectScene } from './scenes/WeaponSelectScene.js';
-import { LeaderboardScene } from './scenes/LeaderboardScene.js';
-import { AudioSystem } from './systems/AudioSystem.js';
 
 const audio = new AudioSystem();
 audio.init();
-
-window.addEventListener('pointerdown', () => audio.resume(), { once: false });
+window.addEventListener('pointerdown', () => audio.resume(), { passive: true });
 
 const config = {
   type: Phaser.AUTO,
   parent: 'app',
-  // 固定横屏设计分辨率：16:9 横屏游戏
-  // Scale.FIT 会保持宽高比，在任意屏幕上居中显示（竖屏时上下留黑边，不拉伸）
-  width: 1280,
-  height: 720,
-  backgroundColor: '#0a0a14',
+  width: W,
+  height: H,
+  backgroundColor: '#05060c',
   scale: {
+    // 横屏 16:9：任意屏幕上等比缩放居中，不拉伸、不裁切
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     expandParent: false,
     orientation: Phaser.Scale.Orientation.LANDSCAPE,
   },
-  scene: [BootScene, MenuScene, OpeningNarrativeScene, WeaponSelectScene, GameScene, UIScene, EndScene, EndingCrawlScene, SuccessionScene, CodexScene, CollectionScene, AboutScene, CycleTransitionScene, AchievementScene, LeaderboardScene],
-  render: {
-    pixelArt: false,
-    antialias: true,
-    powerPreference: 'high-performance',
-    roundPixels: false,
+  input: {
+    activePointers: 4, // 支持多点触控：左摇杆移动 + 右摇杆瞄准射击
   },
+  render: {
+    antialias: true,
+    pixelArt: false,
+    roundPixels: false,
+    powerPreference: 'high-performance',
+  },
+  scene: [
+    BootScene, MenuScene, IntroScene, GameScene, HudScene, PauseScene,
+    EndScene, InheritScene, EndingScene, CodexScene, CollectionScene,
+    SettingsScene, AboutScene,
+  ],
 };
 
 const game = new Phaser.Game(config);
 game.registry.set('audio', audio);
-window.game = game; // 暴露到全局便于调试
+window.game = game;
 
-// 沉浸式全屏后 WebView 尺寸会变化，延迟刷新 scale 确保 HUD 定位正确
-setTimeout(() => {
-  try { game.scale.refresh(); } catch (e) {}
-}, 300);
-setTimeout(() => {
-  try { game.scale.refresh(); } catch (e) {}
-}, 1000);
-window.addEventListener('resize', () => {
-  try { game.scale.refresh(); } catch (e) {}
-});
+// 沉浸式全屏 / 旋转屏幕后刷新缩放
+const refresh = () => { try { game.scale.refresh(); } catch (e) {} };
+setTimeout(refresh, 300);
+setTimeout(refresh, 1000);
+window.addEventListener('resize', refresh);
+window.addEventListener('orientationchange', () => setTimeout(refresh, 300));
 
 export { game, audio };
