@@ -13,7 +13,7 @@ import { BossTribunal } from '../entities/BossTribunal.js';
 import { BossZJW } from '../entities/BossZJW.js';
 import { RunManager, getItemById, getBulletById } from '../systems/RunManager.js';
 import { NpcManager } from '../systems/NpcManager.js';
-import { loadMeta, saveMeta, rollNextRebel } from '../core/save.js';
+import { loadMeta, saveMeta, rollNextRebel, loadSettings } from '../core/save.js';
 import departureLines from '../data/departure_lines.json';
 import itemsCfg from '../config/items.json';
 
@@ -94,6 +94,7 @@ export class GameScene extends Phaser.Scene {
     this.gameOver = false;
     this.won = false;
     this.paused = false;
+    this.hitStopUntil = 0;
     this.lastMoveDir = { x: 1, y: 0 };
     this.roomEnterLock = false;
 
@@ -209,6 +210,7 @@ export class GameScene extends Phaser.Scene {
     this.npcMgr.clear();
     this.shop = null;
     this.pendingShop = null;
+    if (this.chest) { this.chest.sprite?.destroy(); this.chest = null; }
     this.zoneGfx.clear();
     this.cageGfx.clear();
 
@@ -264,8 +266,15 @@ export class GameScene extends Phaser.Scene {
           });
         }
       }
+      // 隐藏宝箱：每个子区域至多出现一次
+      if (!this.run.chestAreas.has(room.area) && Math.random() < 0.4) {
+        this.run.chestAreas.add(room.area);
+        this._spawnChest(PLAY.x + PLAY.w * 0.8, PLAY.y + PLAY.h * 0.28);
+        this.showBanner('角落里似乎藏着一个宝箱……', '#ffd43b', 1800);
+      }
     } else if (room.type === 'item') {
-      this._spawnDrop(this.run.rollItem(), PLAY.x + PLAY.w * 0.55, H / 2);
+      const cost = room.area >= 1 ? 50 : 0;
+      this._spawnDrop(this.run.rollItem(), PLAY.x + PLAY.w * 0.55, H / 2, cost);
       const npc = this.npcMgr.trySpawn(PLAY.x + PLAY.w * 0.75, H / 2 + 50);
       if (npc) this.showBanner(`遇到了 ${npc.def.name}`, npc.def.color, 1800);
     } else if (room.type === 'rest') {
@@ -341,11 +350,32 @@ export class GameScene extends Phaser.Scene {
     this.showBanner('传承完成：你继承了上一任的全部装备', '#fff3bf', 2600);
   }
 
-  _spawnDrop(itemDef, x, y) {
+  _spawnDrop(itemDef, x, y, cost = 0) {
     if (!itemDef) return;
-    const sprite = this.add.image(x, y, itemDef.icon).setDisplaySize(52, 52).setDepth(45);
+    const sprite = this.add.image(x, y, itemDef.icon).setDisplaySize(48, 48).setDepth(45);
     this.tweens.add({ targets: sprite, y: y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.drops.push({ x, y, item: itemDef, sprite });
+    this.drops.push({ x, y, item: itemDef, sprite, cost });
+  }
+
+  _spawnChest(x, y) {
+    const sprite = this.add.image(x, y, 'chest').setDisplaySize(54, 48).setDepth(46);
+    this.tweens.add({ targets: sprite, y: y - 5, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.chest = { x, y, sprite, opened: false };
+  }
+
+  _openChest(now) {
+    if (!this.chest || this.chest.opened) return;
+    this.chest.opened = true;
+    const c = this.chest;
+    c.sprite.destroy();
+    this.chest = null;
+    const gold = 80;
+    this.run.addGold(gold);
+    this.audio?.gold();
+    const item = this.run.rollItem(true);
+    this._spawnDrop(item, c.x, c.y + 10, 0);
+    this.showBanner(`隐藏宝箱：${gold} 金币 + ${item.name}`, '#ffd43b', 2400);
+    this.spawnParticles(c.x, c.y, '#ffd43b', 14);
   }
 
   _spawnEnemyBullet(x, y, dx, dy, opts = {}) {
@@ -452,7 +482,7 @@ export class GameScene extends Phaser.Scene {
     let tint = 0xffd43b;
     try { tint = Phaser.Display.Color.HexStringToColor(color).color; } catch (e) {}
     for (let i = 0; i < n; i++) {
-      const p = this.add.image(x, y, 'p_spark').setTint(tint).setDepth(65).setDisplaySize(12, 12);
+      const p = this.add.image(x, y, 'p_spark').setTint(tint).setDepth(65).setDisplaySize(16, 16);
       const a = Math.random() * Math.PI * 2;
       const d = 18 + Math.random() * 40;
       this.tweens.add({
@@ -482,9 +512,35 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ================= 主循环 =================
+  // ===== 打击反馈辅助 =====
+  _shake(duration = 80, intensity = 0.005) {
+    const s = loadSettings();
+    if (!s.shake) return;
+    this.cameras.main.shake(duration, intensity);
+  }
+
+  _onPlayerHurt() {
+    this._shake(150, 0.008);
+    this.hitStopUntil = performance.now() + 70;
+  }
+
+  _damageNumber(x, y, amount, color = '#fff3bf') {
+    const t = this.add.text(x, y - 12, String(amount), {
+      fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
+      fontSize: '20px', color, fontStyle: 'bold',
+      stroke: '#000000', strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(85);
+    this.tweens.add({
+      targets: t, y: y - 52, alpha: 0, duration: 480, ease: 'Cubic.easeOut',
+      onComplete: () => t.destroy(),
+    });
+  }
+
   update(time, delta) {
     const now = performance.now();
-    const dt = Math.min(0.05, delta / 1000);
+    let dt = Math.min(0.05, delta / 1000);
+    // 顿帧：命中瞬间短暂冻结，增强打击感
+    if (now < this.hitStopUntil) dt = 0;
 
     if (this.gameOver || this.won) return;
 
@@ -622,6 +678,13 @@ export class GameScene extends Phaser.Scene {
     });
     this.pBullets.push(b);
     this.audio?.shoot();
+
+    // 枪口闪光
+    const mx = this.player.x + dir.x * 36;
+    const my = this.player.y + dir.y * 36;
+    const flash = this.add.image(mx, my, 'p_spark').setDisplaySize(32, 32).setDepth(78).setAlpha(0.95);
+    this.tweens.add({ targets: flash, alpha: 0, scale: 0.35, duration: 90, onComplete: () => flash.destroy() });
+    if (useSpecial || damage >= 2) this._shake(45, 0.002);
   }
 
   _autoAim() {
@@ -769,10 +832,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   _updateDrops(now) {
+    // 隐藏宝箱
+    if (this.chest && !this.chest.opened) {
+      if (Math.hypot(this.player.x - this.chest.x, this.player.y - this.chest.y) < 52) {
+        this._openChest(now);
+      }
+    }
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       if (Math.hypot(this.player.x - d.x, this.player.y - d.y) < 44) {
         const item = d.item;
+        // 道具房收费
+        if (d.cost > 0 && this.run.gold < d.cost) {
+          if (now - (this._costHintAt || 0) > 1200) {
+            this._costHintAt = now;
+            this.showBanner(`需要 ${d.cost} 金币才能拿走`, '#fa5252', 1200);
+          }
+          continue;
+        }
+        if (d.cost > 0) this.run.gold -= d.cost;
         if (item.id === 'faith') {
           this.player.damageMult = 2;
           this.showBanner('获得信念：攻击力翻倍', '#fff3bf', 2600);
@@ -780,6 +858,8 @@ export class GameScene extends Phaser.Scene {
           this.showBanner(`获得道具：${item.name}`, '#ffd43b', 1800);
         } else {
           this.showBanner('道具栏已满', '#868e96', 1200);
+          if (d.cost > 0) this.run.gold += d.cost; // 退还
+          continue;
         }
         this.audio?.pickup();
         this.spawnParticles(d.x, d.y, '#ffd43b', 8);
@@ -824,9 +904,11 @@ export class GameScene extends Phaser.Scene {
         for (const e of this.enemies) {
           if (e.dead) continue;
           if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius + b.r) {
-            e.takeHit(b.damage, now);
+            e.takeHit(b.damage, now, b.vx, b.vy);
             this._applyBulletSpecial(b, e);
-            this.spawnParticles(b.x, b.y, e.color, 4);
+            this.spawnParticles(b.x, b.y, e.color, 5);
+            this._damageNumber(e.x, e.y - e.radius, b.damage, b.damage >= 2 ? '#ffd43b' : '#ffffff');
+            this._shake(45, 0.0022);
             this.audio?.hit();
             if (b.pierce > 0) b.pierce--;
             else hit = true;
@@ -840,7 +922,10 @@ export class GameScene extends Phaser.Scene {
         if (b.x > hb.x && b.x < hb.x + hb.w && b.y > hb.y && b.y < hb.y + hb.h) {
           this.boss.takeHit(b.damage, now);
           this._applyBulletSpecial(b, null);
-          this.spawnParticles(b.x, b.y, '#ffffff', 3);
+          this.spawnParticles(b.x, b.y, '#ffffff', 4);
+          this._damageNumber(this.boss.x + (Math.random() - 0.5) * 70, this.boss.y - 40, b.damage, '#ff8787');
+          this._shake(55, 0.003);
+          this.hitStopUntil = now + 30;
           this.audio?.hit();
           if (b.pierce > 0) b.pierce--;
           else hit = true;
@@ -975,7 +1060,14 @@ export class GameScene extends Phaser.Scene {
   // ================= 击杀 / BOSS 奖励 / 死亡 / 胜利 =================
   onEnemyKilled(enemy) {
     const now = performance.now();
-    this.spawnParticles(enemy.x, enemy.y, enemy.color || '#ffffff', 8);
+    this.spawnParticles(enemy.x, enemy.y, enemy.color || '#ffffff', 10);
+    this.addRing({
+      x: enemy.x, y: enemy.y, startAt: now, duration: 220,
+      radius: enemy.radius * 2.4, color: 0xffd43b, damage: 0,
+    });
+    const elite = enemy.kind === 'elite';
+    this._shake(elite ? 120 : 55, elite ? 0.006 : 0.0025);
+    this.hitStopUntil = Math.max(this.hitStopUntil, now + (elite ? 80 : 30));
     this.audio?.enemyDie();
     const range = enemy.def.gold || [5, 10];
     const g = Math.floor(range[0] + Math.random() * (range[1] - range[0] + 1));
@@ -989,6 +1081,8 @@ export class GameScene extends Phaser.Scene {
 
   onBossDefeated(id, boss) {
     this.audio?.bossDie();
+    this._shake(420, 0.012);
+    this.hitStopUntil = performance.now() + 120;
     this.roomCleared = true;
     if (this.run.room) this.run.room.cleared = true;
     this.door.setTexture('door_open');
@@ -1046,6 +1140,7 @@ export class GameScene extends Phaser.Scene {
   onPlayerDeath() {
     if (this.gameOver || this.won) return;
     this.gameOver = true;
+    this._shake(320, 0.011);
     this.audio?.defeat();
 
     const meta = loadMeta();

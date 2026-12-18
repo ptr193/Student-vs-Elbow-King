@@ -22,9 +22,11 @@ export class Player {
     this.facingX = 1;
     this.lastFireAt = 0;
 
-    this.sprite = scene.add.image(x, y, 'player')
-      .setDisplaySize(74, 99)
+    this.sprite = scene.add.image(x, y, 'player_0')
+      .setDisplaySize(80, 112)
       .setDepth(100);
+    this._walkFrame = 0;
+    this._walkAt = 0;
     // 护盾光圈
     this.shieldSprite = scene.add.image(x, y, 'p_soft')
       .setDisplaySize(96, 96)
@@ -48,6 +50,8 @@ export class Player {
     this.y = Math.max(PLAY.y + pad, Math.min(PLAY.y + PLAY.h - pad, this.y));
 
     if (Math.abs(move.x) > 0.1) this.facingX = move.x > 0 ? 1 : -1;
+    this._moveX = move.x;
+    this._moveY = move.y;
   }
 
   setFacing(x) {
@@ -74,6 +78,7 @@ export class Player {
     this.hp -= amount;
     this.invincibleUntil = now + 900 + this.invincibleBonus;
     this.flashUntil = now + 900 + this.invincibleBonus;
+    this.scene?._onPlayerHurt?.();
     return this.hp <= 0;
   }
 
@@ -85,6 +90,18 @@ export class Player {
     this.sprite.setPosition(this.x, this.y);
     this.sprite.setFlipX(this.facingX < 0);
     this.sprite.setDepth(100 + this.y * 0.01);
+    // 行走两帧动画
+    const moving = Math.abs(this._moveX || 0) > 0.1 || Math.abs(this._moveY || 0) > 0.1;
+    if (moving) {
+      if (now - this._walkAt > 130) {
+        this._walkAt = now;
+        this._walkFrame = 1 - this._walkFrame;
+        this.sprite.setTexture(this._walkFrame ? 'player_1' : 'player_0');
+      }
+    } else if (this._walkFrame !== 0) {
+      this._walkFrame = 0;
+      this.sprite.setTexture('player_0');
+    }
     const invincible = now < this.invincibleUntil;
     const flash = now < this.flashUntil;
     if (flash) {

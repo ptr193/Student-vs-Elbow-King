@@ -20,8 +20,10 @@ export class Bullet {
     this.rotateToDir = !!opts.rotateToDir;
     this.dead = false;
 
+    const src = scene.textures.get(this.texture).getSourceImage();
+    const aspect = src ? src.height / src.width : 1;
     this.sprite = scene.add.image(x, y, this.texture)
-      .setDisplaySize(this.size, this.size)
+      .setDisplaySize(this.size, this.size * aspect)
       .setDepth(60);
     if (this.rotateToDir) this.sprite.setRotation(Math.atan2(this.vy, this.vx));
   }

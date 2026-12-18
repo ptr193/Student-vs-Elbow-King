@@ -67,15 +67,15 @@ export const BOSS_INFO = {
 // 杂兵 / 精英怪
 export const ENEMY_DEFS = {
   // 杂兵
-  paperling: { name: '纸片人', kind: 'trash', hp: 2, speed: 90, radius: 20, attack: 'ink_shot', cd: 2100, gold: [5, 10], color: '#f1f3f5', desc: '飘动的纸片，会射出墨迹弹' },
-  redmarker: { name: '红叉兵', kind: 'trash', hp: 4, speed: 150, radius: 22, attack: 'rush_throw', cd: 2400, gold: [8, 15], color: '#ff5c5c', desc: '近身冲撞，也会投掷红色印章' },
-  inkdrop: { name: '墨滴', kind: 'trash', hp: 1, speed: 190, radius: 16, attack: 'contact_slow', cd: 0, gold: [3, 8], color: '#2b2b2b', desc: '快速弹跳，碰到会减速' },
-  paperplane: { name: '纸飞机', kind: 'trash', hp: 2, speed: 210, radius: 18, attack: 'dive', cd: 2600, gold: [5, 12], color: '#e9ecef', desc: '波浪轨迹飞行，俯冲攻击' },
+  paperling: { name: '纸片人', kind: 'trash', hp: 2, speed: 90, radius: 20, spriteSize: 72, attack: 'ink_shot', cd: 2100, gold: [5, 10], color: '#f1f3f5', desc: '飘动的纸片，会射出墨迹弹' },
+  redmarker: { name: '红叉兵', kind: 'trash', hp: 4, speed: 150, radius: 22, spriteSize: 80, attack: 'rush_throw', cd: 2400, gold: [8, 15], color: '#ff5c5c', desc: '近身冲撞，也会投掷红色印章' },
+  inkdrop: { name: '墨滴', kind: 'trash', hp: 1, speed: 190, radius: 16, spriteSize: 56, attack: 'contact_slow', cd: 0, gold: [3, 8], color: '#2b2b2b', desc: '快速弹跳，碰到会减速' },
+  paperplane: { name: '纸飞机', kind: 'trash', hp: 2, speed: 210, radius: 18, spriteSize: 80, attack: 'dive', cd: 2600, gold: [5, 12], color: '#e9ecef', desc: '波浪轨迹飞行，俯冲攻击' },
   // 精英
-  bellringer: { name: '铃铛手', kind: 'elite', hp: 3, speed: 200, radius: 26, attack: 'noise_aura', cd: 0, gold: [30, 40], color: '#ffd43b', desc: '不直接攻击，噪音让其他怪加速、玩家减速', flee: true },
-  stackpile: { name: '堆积体', kind: 'elite', hp: 6, speed: 70, radius: 30, attack: 'split', cd: 0, gold: [35, 50], color: '#6c757d', desc: '被击中会分裂出小敌人', split: true },
-  echo: { name: '回声', kind: 'elite', hp: 5, speed: 140, radius: 26, attack: 'mimic', cd: 2200, gold: [30, 45], color: '#aab0ff', desc: '模仿你的移动轨迹，发射同色子弹' },
-  corrector: { name: '批改者', kind: 'elite', hp: 8, speed: 120, radius: 28, attack: 'red_arc', cd: 1900, gold: [40, 60], color: '#e03131', desc: '挥动红笔划出弧线弹幕' },
+  bellringer: { name: '铃铛手', kind: 'elite', hp: 3, speed: 200, radius: 26, spriteSize: 88, attack: 'noise_aura', cd: 0, gold: [30, 40], color: '#ffd43b', desc: '不直接攻击，噪音让其他怪加速、玩家减速', flee: true },
+  stackpile: { name: '堆积体', kind: 'elite', hp: 6, speed: 70, radius: 30, spriteSize: 96, attack: 'split', cd: 0, gold: [35, 50], color: '#6c757d', desc: '被击中会分裂出小敌人', split: true },
+  echo: { name: '回声', kind: 'elite', hp: 5, speed: 140, radius: 26, spriteSize: 72, attack: 'mimic', cd: 2200, gold: [30, 45], color: '#aab0ff', desc: '模仿你的移动轨迹，发射同色子弹' },
+  corrector: { name: '批改者', kind: 'elite', hp: 8, speed: 120, radius: 28, spriteSize: 88, attack: 'red_arc', cd: 1900, gold: [40, 60], color: '#e03131', desc: '挥动红笔划出弧线弹幕' },
 };
 
 export const TRASH_POOL = ['paperling', 'redmarker', 'inkdrop', 'paperplane'];

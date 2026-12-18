@@ -37,9 +37,9 @@ const config = {
     activePointers: 4, // 支持多点触控：左摇杆移动 + 右摇杆瞄准射击
   },
   render: {
-    antialias: true,
-    pixelArt: false,
-    roundPixels: false,
+    antialias: false,
+    pixelArt: true,
+    roundPixels: true,
     powerPreference: 'high-performance',
   },
   scene: [

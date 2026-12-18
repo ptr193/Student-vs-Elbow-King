@@ -29,10 +29,12 @@ export class Enemy {
     this.attackMult = opts.attackMult || 1;
     this.goldMult = opts.goldMult || 1;
 
-    const size = this.radius * 3.2;
+    const size = def.spriteSize || Math.round(this.radius * 3);
     this.sprite = scene.add.image(x, y, `enemy_${id}`)
       .setDisplaySize(size, size)
       .setDepth(60 + y * 0.01);
+    this._baseSX = this.sprite.scaleX;
+    this._baseSY = this.sprite.scaleY;
     // 血条（精英怪显示）
     if (this.kind === 'elite') {
       this.hpBarBg = scene.add.rectangle(x, y - this.radius - 12, 48, 6, 0x000000, 0.6).setDepth(70);
@@ -170,8 +172,13 @@ export class Enemy {
     this.sprite.setPosition(this.x, this.y);
     this.sprite.setDepth(60 + this.y * 0.01);
     const flash = now < this.flashUntil;
-    if (flash) this.sprite.setTint(0xffffff);
-    else this.sprite.clearTint();
+    if (flash) {
+      this.sprite.setTint(0xffffff);
+      this.sprite.setScale(this._baseSX * 1.12, this._baseSY * 1.12);
+    } else {
+      this.sprite.clearTint();
+      this.sprite.setScale(this._baseSX, this._baseSY);
+    }
     // 轻微呼吸/浮动
     const bob = Math.sin(now / 320 + this.wobble) * 2;
     this.sprite.y = this.y + bob;
@@ -183,10 +190,17 @@ export class Enemy {
     }
   }
 
-  takeHit(dmg, now) {
+  takeHit(dmg, now, kx = 0, ky = 0) {
     if (this.dead) return;
     this.hp -= dmg;
     this.flashUntil = now + 100;
+    // 击退
+    if (kx || ky) {
+      const len = Math.hypot(kx, ky) || 1;
+      const push = this.kind === 'elite' ? 4 : 9;
+      this.x += (kx / len) * push;
+      this.y += (ky / len) * push;
+    }
     if (this.hp <= 0) {
       this.dead = true;
       // 堆积体分裂

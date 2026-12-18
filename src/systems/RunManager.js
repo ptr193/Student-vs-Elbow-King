@@ -23,6 +23,7 @@ export class RunManager {
     this.poems = 0;
     this.startTime = performance.now();
     this.identityRevealed = false;
+    this.chestAreas = new Set();   // 已出现隐藏宝箱的子区域
   }
 
   _rollSkill() {

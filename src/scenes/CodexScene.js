@@ -77,7 +77,7 @@ export class CodexScene extends Phaser.Scene {
       const x = 180 + col * 240;
       const y = 190 + row * 140;
       const box = this.add.rectangle(x, y, 210, 110, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const icon = this.add.image(x - 70, y, it.icon).setDisplaySize(44, 44);
+      const icon = this.add.image(x - 70, y, it.icon).setDisplaySize(48, 48);
       const name = this.add.text(x - 30, y - 32, `${it.name}（${it.rarity}）`, textStyle(15, '#ffd43b')).setOrigin(0, 0.5);
       const desc = this.add.text(x - 30, y + 10, it.desc, textStyle(12, '#adb5bd', { wordWrap: { width: 150 } })).setOrigin(0, 0.5);
       this.content.add([box, icon, name, desc]);

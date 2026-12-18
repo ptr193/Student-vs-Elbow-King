@@ -19,7 +19,7 @@ export class CollectionScene extends Phaser.Scene {
       const x = 150 + col * 240;
       const y = 180 + row * 120;
       const box = this.add.rectangle(x, y, 210, 100, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const icon = this.add.image(x - 72, y, it.icon).setDisplaySize(40, 40);
+      const icon = this.add.image(x - 72, y, it.icon).setDisplaySize(48, 48);
       const name = this.add.text(x - 34, y - 28, `${it.name}`, textStyle(15, '#ffd43b')).setOrigin(0, 0.5);
       const desc = this.add.text(x - 34, y + 10, it.desc, textStyle(12, '#adb5bd', { wordWrap: { width: 150 } })).setOrigin(0, 0.5);
       this.add.existing(box); this.add.existing(icon); this.add.existing(name); this.add.existing(desc);

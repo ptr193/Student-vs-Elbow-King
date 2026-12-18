@@ -50,7 +50,7 @@ export class HudScene extends Phaser.Scene {
       const bg = this.add.image(x, y, 'slot').setOrigin(0, 0).setDisplaySize(slotSize, slotSize).setDepth(11);
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerdown', () => this.gameScene.useItem(i));
-      const icon = this.add.image(x + slotSize / 2, y + slotSize / 2, 'item_ink_bottle').setDisplaySize(40, 40).setDepth(12).setVisible(false);
+      const icon = this.add.image(x + slotSize / 2, y + slotSize / 2, 'item_ink_bottle').setDisplaySize(48, 48).setDepth(12).setVisible(false);
       const key = this.add.text(x + 6, y + 4, String(i + 1), textStyle(12, '#868e96')).setDepth(12);
       this.slots.push({ bg, icon, key, x, y, size: slotSize });
     }
@@ -77,6 +77,7 @@ export class HudScene extends Phaser.Scene {
 
     // 噪音/受击遮罩
     this.noiseOverlay = this.add.rectangle(W / 2, H / 2, W, H, 0x8866cc, 0).setDepth(25);
+    this.hurtOverlay = this.add.rectangle(W / 2, H / 2, W, H, 0xff2b2b, 0).setDepth(26);
 
     // 抽查答题
     this.quizGroup = null;
@@ -179,6 +180,14 @@ export class HudScene extends Phaser.Scene {
       this.noiseOverlay.setFillStyle(0x8866cc, 0);
     }
 
+    // 受击红屏闪烁
+    if (g.player.flashUntil > now) {
+      const k = Math.max(0, (g.player.flashUntil - now) / 900);
+      this.hurtOverlay.setFillStyle(0xff2b2b, 0.22 * k);
+    } else {
+      this.hurtOverlay.setFillStyle(0xff2b2b, 0);
+    }
+
     // 抽查答题
     this._updateQuiz(g, now);
 
@@ -212,7 +221,7 @@ export class HudScene extends Phaser.Scene {
         const y = H / 2 + 10;
         const box = this.add.image(x, y, 'slot').setDisplaySize(200, 190).setInteractive({ useHandCursor: true });
         box.on('pointerdown', () => g.buyShopItem(i));
-        const icon = this.add.image(x, y - 44, entry.def.icon).setDisplaySize(56, 56);
+        const icon = this.add.image(x, y - 44, entry.def.icon).setDisplaySize(48, 48);
         const name = this.add.text(x, y + 12, entry.def.name, textStyle(18, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
         const desc = this.add.text(x, y + 40, entry.def.desc, textStyle(12, '#adb5bd', { align: 'center', wordWrap: { width: 176 } })).setOrigin(0.5);
         const price = this.add.text(x, y + 76, `${entry.price} 金币`, textStyle(16, '#f8f9fa')).setOrigin(0.5);

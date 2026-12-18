@@ -20,9 +20,12 @@ export class BossBase {
     this.flashUntil = 0;
     this.spawnAt = performance.now();
     this.texture = opts.texture;
+    const src = scene.textures.get(this.texture).getSourceImage();
     this.sprite = scene.add.image(this.x, this.y, this.texture)
-      .setDisplaySize(this.w * 1.3, this.h * 1.3)
+      .setDisplaySize(src.width * 4, src.height * 4)
       .setDepth(70 + this.y * 0.01);
+    this._baseSX = this.sprite.scaleX;
+    this._baseSY = this.sprite.scaleY;
   }
 
   getHitBox() {
@@ -46,6 +49,7 @@ export class BossBase {
     this.hp = this.hpMax;
     this.onPhase(now);
     this.scene.audio?.phaseChange();
+    this.scene._shake?.(240, 0.009);
     this.scene.showBanner(`${this.name} · 第 ${this.phase} 阶段`, this.color);
   }
 
@@ -62,6 +66,10 @@ export class BossBase {
   syncSprite(now) {
     this.sprite.setPosition(this.x, this.y);
     this.sprite.setDepth(70 + this.y * 0.01);
+    // 呼吸缩放 + 受击放大反馈（Canvas 渲染器不支持 tint，用缩放代替）
+    const breathe = 1 + Math.sin(now / 480) * 0.015;
+    const k = (now < this.flashUntil ? 1.06 : 1) * breathe;
+    this.sprite.setScale(this._baseSX * k, this._baseSY * k);
     if (now < this.flashUntil) this.sprite.setTint(0xffffff);
     else if (!this.defeated) this.sprite.clearTint();
   }
