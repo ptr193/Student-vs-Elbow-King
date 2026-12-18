@@ -1,4 +1,16 @@
-// 子弹（玩家 / 敌人共用，体素弹幕；WebGL 不可用时退回 Phaser 精灵）
+// 子弹（玩家 / 敌人共用）：高精度像素弹体 + 发光拖尾
+import Phaser from 'phaser';
+
+const GLOW_TINT = {
+  bullet_player: 0xffd43b,
+  bullet_enemy: 0xff6b6b,
+  bullet_ink: 0x9c6bff,
+  bullet_boss: 0xff006e,
+  bullet_paper: 0xf1f3f5,
+  bullet_staple: 0xdee2e6,
+  bullet_cross: 0xff6b6b,
+};
+
 export class Bullet {
   constructor(scene, x, y, dx, dy, opts = {}) {
     this.scene = scene;
@@ -20,39 +32,39 @@ export class Bullet {
     this.rotateToDir = !!opts.rotateToDir;
     this.dead = false;
 
-    this.useVoxel = !!scene.voxel && !scene.voxel.failed;
-    if (this.useVoxel) {
-      this.vxObj = scene.voxel.createBullet(this.texture, x, y, this.size);
-      this.vxObj.sync(x, y, this.vx, this.vy);
-    } else {
-      const src = scene.textures.get(this.texture).getSourceImage();
-      const aspect = src ? src.height / src.width : 1;
-      this.sprite = scene.add.image(x, y, this.texture)
-        .setDisplaySize(this.size, this.size * aspect)
-        .setDepth(60);
-      if (this.rotateToDir) this.sprite.setRotation(Math.atan2(this.vy, this.vx));
-    }
+    const src = scene.textures.get(this.texture).getSourceImage();
+    const sc = this.size / 24;
+    const w = (src ? src.width : 16) * sc;
+    const h = (src ? src.height : 16) * sc;
+    // 发光底晕
+    this.glow = scene.add.image(x, y, 'p_soft')
+      .setDisplaySize(w * 2.4, h * 2.4)
+      .setTint(GLOW_TINT[this.texture] ?? 0xffffff)
+      .setAlpha(0.38)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(59);
+    this.sprite = scene.add.image(x, y, this.texture)
+      .setDisplaySize(w, h)
+      .setDepth(60);
+    if (this.rotateToDir) this.sprite.setRotation(Math.atan2(this.vy, this.vx));
   }
 
   update(dt, now) {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
-    if (this.useVoxel) {
-      this.vxObj?.sync(this.x, this.y, this.vx, this.vy);
-    } else {
-      this.sprite?.setPosition(this.x, this.y);
-    }
+    this.sprite.setPosition(this.x, this.y);
+    this.glow.setPosition(this.x, this.y);
+    // 弹体轻微脉动
+    const p = 0.92 + 0.08 * Math.sin(now / 60 + this.born);
+    this.glow.setAlpha(0.3 * p);
     if (now - this.born > this.life) this.dead = true;
     if (this.x < -40 || this.x > 1320 || this.y < -40 || this.y > 760) this.dead = true;
   }
 
   destroy() {
-    if (this.useVoxel) {
-      this.vxObj?.remove();
-      this.vxObj = null;
-    } else {
-      this.sprite?.destroy();
-      this.sprite = null;
-    }
+    this.sprite?.destroy();
+    this.glow?.destroy();
+    this.sprite = null;
+    this.glow = null;
   }
 }

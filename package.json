@@ -12,8 +12,7 @@
     "android:debug": "vite build && npx cap sync android && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
-    "phaser": "^3.80.1",
-    "three": "^0.187.0"
+    "phaser": "^3.80.1"
   },
   "devDependencies": {
     "@capacitor/android": "^5.7.4",

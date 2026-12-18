@@ -41,7 +41,7 @@ export class BossTimer extends BossBase {
         const by = PLAY.y + 80 + Math.random() * (PLAY.h - 160);
         const useVoxel = !!this.scene.voxel && !this.scene.voxel.failed;
         const vx = useVoxel ? this.scene.voxel.createBomb(bx, by) : null;
-        const sprite = useVoxel ? null : this.scene.add.image(bx, by, 'bullet_enemy').setDisplaySize(44, 44).setDepth(40);
+        const sprite = useVoxel ? null : this.scene.add.image(bx, by, 'bullet_enemy').setDisplaySize(32, 32).setDepth(40);
         const label = this.scene.add.text(bx, by - 32, '5', {
           fontFamily: 'sans-serif', fontSize: '18px', color: '#ffffff', fontStyle: 'bold',
         }).setOrigin(0.5).setDepth(41);
@@ -58,7 +58,7 @@ export class BossTimer extends BossBase {
       b.label.setColor(remain < 1500 ? '#ff6b6b' : '#ffffff');
       const pulse = 1 + Math.sin(now / 100) * 0.08;
       if (b.vx) b.vx.setPulse(pulse);
-      else if (b.sprite) b.sprite.setScale((44 / b.sprite.width) * pulse, (44 / b.sprite.height) * pulse);
+      else if (b.sprite) b.sprite.setScale((32 / b.sprite.width) * pulse, (32 / b.sprite.height) * pulse);
       if (remain <= 0) {
         b.exploded = true;
         this._explode(b, player, now);

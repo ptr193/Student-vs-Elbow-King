@@ -14,7 +14,6 @@ import { BossZJW } from '../entities/BossZJW.js';
 import { RunManager, getItemById, getBulletById } from '../systems/RunManager.js';
 import { NpcManager } from '../systems/NpcManager.js';
 import { loadMeta, saveMeta, rollNextRebel, loadSettings } from '../core/save.js';
-import { VoxelWorld } from '../voxel/VoxelWorld.js';
 import departureLines from '../data/departure_lines.json';
 import itemsCfg from '../config/items.json';
 
@@ -53,18 +52,11 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < this.run.roomIndex; i++) this.run.rooms[i].cleared = true;
     }
 
-    // 体素世界（Three.js 渲染，Phaser 透明叠加 UI）
-    this.voxel = new VoxelWorld();
-    this.useVoxel = !this.voxel.failed;
-    if (this.useVoxel) {
-      this.voxel.setRoom(this.run.area.bg);
-      this.voxel.setDoor(false);
-    } else {
-      // WebGL 不可用：退回 Phaser 2D 渲染
-      this.bgImage = this.add.image(0, 0, 'bg_C1A').setOrigin(0, 0).setDepth(0);
-      this.door = this.add.image(DOOR.x + DOOR.w / 2, DOOR.y + DOOR.h / 2, 'door_closed')
-        .setDisplaySize(56, 140).setDepth(5);
-    }
+    // 高精度像素画渲染（Phaser 2D）
+    this.useVoxel = false;
+    this.bgImage = this.add.image(0, 0, 'bg_C1A').setOrigin(0, 0).setDepth(0);
+    this.door = this.add.image(DOOR.x + DOOR.w / 2, DOOR.y + DOOR.h / 2, 'door_closed')
+      .setDisplaySize(48, 116).setDepth(5);
 
     // 玩家
     this.player = new Player(this, PLAY.x + 90, H / 2);
@@ -138,8 +130,6 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.inputCtrl?.destroy();
       this.scene.stop('Hud');
-      this.voxel?.dispose();
-      this.voxel = null;
     });
   }
 
@@ -373,7 +363,7 @@ export class GameScene extends Phaser.Scene {
     if (this.useVoxel) {
       voxelObj = this.voxel?.createItem(itemDef.icon, x, y);
     } else {
-      sprite = this.add.image(x, y, itemDef.icon).setDisplaySize(48, 48).setDepth(45);
+      sprite = this.add.image(x, y, itemDef.icon).setDisplaySize(64, 64).setDepth(45);
       this.tweens.add({ targets: sprite, y: y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     this.drops.push({ x, y, item: itemDef, voxelObj, sprite, cost });
@@ -384,7 +374,7 @@ export class GameScene extends Phaser.Scene {
     if (this.useVoxel) {
       voxelObj = this.voxel?.createChest(x, y);
     } else {
-      sprite = this.add.image(x, y, 'chest').setDisplaySize(54, 48).setDepth(46);
+      sprite = this.add.image(x, y, 'chest').setDisplaySize(72, 64).setDepth(46);
       this.tweens.add({ targets: sprite, y: y - 5, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     this.chest = { x, y, voxelObj, sprite, opened: false };
@@ -507,23 +497,43 @@ export class GameScene extends Phaser.Scene {
   }
 
   spawnParticles(x, y, color = '#ffd43b', n = 6) {
-    if (this.useVoxel) {
-      // 体素碎片粒子
-      this.voxel?.burst(x, y, color, n);
-      return;
-    }
     let tint = 0xffd43b;
     try { tint = Phaser.Display.Color.HexStringToColor(color).color; } catch (e) {}
     for (let i = 0; i < n; i++) {
-      const p = this.add.image(x, y, 'p_spark').setTint(tint).setDepth(65).setDisplaySize(16, 16);
+      const isShard = i % 3 === 2;
+      const p = this.add.image(x, y, isShard ? 'fx_shard' : 'p_spark')
+        .setTint(isShard ? 0xffffff : tint)
+        .setDepth(65)
+        .setDisplaySize(isShard ? 14 : 14, isShard ? 14 : 14);
       const a = Math.random() * Math.PI * 2;
-      const d = 18 + Math.random() * 40;
+      const d = 18 + Math.random() * 46;
       this.tweens.add({
-        targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d,
-        alpha: 0, scale: 0.2, duration: 260 + Math.random() * 220,
+        targets: p,
+        x: x + Math.cos(a) * d,
+        y: y + Math.sin(a) * d + 8,
+        angle: isShard ? (Math.random() - 0.5) * 320 : 0,
+        alpha: 0,
+        scale: 0.25,
+        duration: 280 + Math.random() * 240,
+        ease: 'Cubic.easeOut',
         onComplete: () => p.destroy(),
       });
     }
+  }
+
+  // 命中 / 死亡冲击特效：像素爆闪 + 纸屑飞散
+  _impactFx(x, y, color = '#ffd43b', big = false) {
+    const ring = this.add.image(x, y, 'fx_hit')
+      .setDisplaySize(big ? 92 : 44, big ? 92 : 44)
+      .setTint(Phaser.Display.Color.HexStringToColor(color).color)
+      .setDepth(79)
+      .setAlpha(0.95)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({
+      targets: ring, scaleX: ring.scaleX * 1.7, scaleY: ring.scaleY * 1.7,
+      alpha: 0, duration: big ? 260 : 170, ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
   }
 
   _recordBoss(id) {
@@ -556,6 +566,7 @@ export class GameScene extends Phaser.Scene {
   _onPlayerHurt() {
     this._shake(150, 0.008);
     this.hitStopUntil = performance.now() + 70;
+    if (this.player) this._impactFx(this.player.x, this.player.y, '#ff6b6b', false);
   }
 
   _damageNumber(x, y, amount, color = '#fff3bf') {
@@ -678,7 +689,7 @@ export class GameScene extends Phaser.Scene {
     if (!dir) dir = this._autoAim();
     if (!dir) dir = { x: this.player.facingX, y: 0 };
     this.player.setFacing(dir.x, dir.y);
-    this.player.vx?.attack(dir.x, dir.y);
+    this.player.triggerAttack(now);
 
     const bulletDef = getBulletById(this.run.specialBullet);
     const useSpecial = this.run.specialBullet !== 'normal' && this.run.specialAmmo > 0;
@@ -714,15 +725,18 @@ export class GameScene extends Phaser.Scene {
     this.pBullets.push(b);
     this.audio?.shoot();
 
-    // 枪口闪光
-    const mx = this.player.x + dir.x * 38;
-    const my = this.player.y + dir.y * 38;
-    if (this.useVoxel) {
-      this.voxel?.burst(mx, my, useSpecial ? '#cc5de8' : '#ffd43b', 4, { size: 5, spread: 55, up: 70, life: 0.16, y0: 30 });
-    } else {
-      const flash = this.add.image(mx, my, 'p_spark').setDisplaySize(32, 32).setDepth(78).setAlpha(0.95);
-      this.tweens.add({ targets: flash, alpha: 0, scale: 0.35, duration: 90, onComplete: () => flash.destroy() });
-    }
+    // 枪口火焰（高精度像素特效）
+    const mx = this.player.x + dir.x * 40;
+    const my = this.player.y + dir.y * 40;
+    const flash = this.add.image(mx, my, 'fx_muzzle')
+      .setDisplaySize(44, 34)
+      .setRotation(Math.atan2(dir.y, dir.x))
+      .setDepth(78)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.95);
+    if (useSpecial) flash.setTint(0xcc5de8);
+    this.tweens.add({ targets: flash, alpha: 0, scaleX: 0.4, scaleY: 0.4, duration: 85, onComplete: () => flash.destroy() });
+    this.spawnParticles(mx, my, useSpecial ? '#cc5de8' : '#ffd43b', 3);
     if (useSpecial || damage >= 2) this._shake(45, 0.002);
   }
 
@@ -1099,12 +1113,13 @@ export class GameScene extends Phaser.Scene {
   // ================= 击杀 / BOSS 奖励 / 死亡 / 胜利 =================
   onEnemyKilled(enemy) {
     const now = performance.now();
-    this.spawnParticles(enemy.x, enemy.y, enemy.color || '#ffffff', 10);
+    const elite = enemy.kind === 'elite';
+    this.spawnParticles(enemy.x, enemy.y, enemy.color || '#ffffff', 12);
+    this._impactFx(enemy.x, enemy.y, enemy.color || '#ffd43b', elite);
     this.addRing({
       x: enemy.x, y: enemy.y, startAt: now, duration: 220,
       radius: enemy.radius * 2.4, color: 0xffd43b, damage: 0,
     });
-    const elite = enemy.kind === 'elite';
     this._shake(elite ? 120 : 55, elite ? 0.006 : 0.0025);
     this.hitStopUntil = Math.max(this.hitStopUntil, now + (elite ? 80 : 30));
     this.audio?.enemyDie();
@@ -1121,6 +1136,12 @@ export class GameScene extends Phaser.Scene {
   onBossDefeated(id, boss) {
     this.audio?.bossDie();
     this._shake(420, 0.012);
+    this._impactFx(boss.x, boss.y, boss.color || '#ffd43b', true);
+    this.spawnParticles(boss.x, boss.y, boss.color || '#ffd43b', 24);
+    this.addRing({
+      x: boss.x, y: boss.y, startAt: performance.now(), duration: 520, radius: 260,
+      color: 0xffd43b, damage: 0,
+    });
     this.hitStopUntil = performance.now() + 120;
     this.roomCleared = true;
     if (this.run.room) this.run.room.cleared = true;
@@ -1180,7 +1201,8 @@ export class GameScene extends Phaser.Scene {
     if (this.gameOver || this.won) return;
     this.gameOver = true;
     this._shake(320, 0.011);
-    this.player.vx?.kill();
+    this._impactFx(this.player.x, this.player.y, '#ff6b6b', true);
+    this.spawnParticles(this.player.x, this.player.y, '#ff8787', 16);
     this.audio?.defeat();
 
     const meta = loadMeta();

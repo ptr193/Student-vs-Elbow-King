@@ -1,5 +1,9 @@
-// 程序化像素风纹理：低分辨率像素网格 + 限定调色板，硬边缘，无抗锯齿
-// 角色 / 怪物 / BOSS / 道具 / 子弹为像素风；UI 面板与 Kenney 素材保持清晰
+// 程序化像素风纹理：高精度像素画（多色阶明暗 + 像素描边 + 多帧动画）
+import { drawHeroFrames, drawNpcHi } from './art_hero.js';
+import { drawEnemyTextures } from './art_enemies.js';
+import { drawBossTextures } from './art_bosses.js';
+import { drawPropTextures } from './art_props.js';
+import { drawRoomBgHi } from './art_rooms.js';
 
 function make(w, h) {
   const c = document.createElement('canvas');
@@ -895,43 +899,19 @@ function drawNpc(color) {
 
 // ============ 导出 ============
 export function generateAllTextures(scene) {
-  // 玩家两帧行走
-  add(scene, 'player_0', drawPlayer(0));
-  add(scene, 'player_1', drawPlayer(1));
-  add(scene, 'player', drawPlayer(0));
+  // ---- 高精度像素画：主角多帧动画 ----
+  Object.entries(drawHeroFrames()).forEach(([k, canvas]) => add(scene, k, canvas));
 
-  add(scene, 'enemy_paperling', drawPaperling());
-  add(scene, 'enemy_redmarker', drawRedmarker());
-  add(scene, 'enemy_inkdrop', drawInkdrop());
-  add(scene, 'enemy_paperplane', drawPaperplane());
-  add(scene, 'enemy_bellringer', drawBellringer());
-  add(scene, 'enemy_stackpile', drawStackpile());
-  add(scene, 'enemy_echo', drawEcho());
-  add(scene, 'enemy_corrector', drawCorrector());
+  // ---- 高精度像素画：8 种怪物（待机 / 攻击帧）----
+  Object.entries(drawEnemyTextures()).forEach(([k, canvas]) => add(scene, k, canvas));
 
-  add(scene, 'boss_reader', drawReader());
-  add(scene, 'boss_timer', drawTimer());
-  add(scene, 'boss_chalkboard', drawChalkboard());
-  add(scene, 'boss_ranking', drawRanking());
-  add(scene, 'boss_bulletin', drawBulletin());
-  add(scene, 'boss_tribunal', drawTribunal());
-  add(scene, 'boss_zjw1', drawZJW(1));
-  add(scene, 'boss_zjw2', drawZJW(2));
+  // ---- 高精度像素画：7 个 BOSS（待机 2 帧）----
+  Object.entries(drawBossTextures()).forEach(([k, canvas]) => add(scene, k, canvas));
 
-  add(scene, 'bullet_player', drawPixelOrb('#fff9db', '#ffd43b', '#ffd43b66', 10));
-  add(scene, 'bullet_enemy', drawPixelOrb('#ffc9c9', '#e03131', '#e0313166', 8));
-  add(scene, 'bullet_ink', drawPixelOrb('#d0bfff', '#6f2dbd', '#6f2dbd66', 8));
-  add(scene, 'bullet_boss', drawPixelOrb('#ffdeeb', '#f06595', '#f0659566', 9));
-  add(scene, 'bullet_paper', drawPaperBullet());
-  add(scene, 'bullet_staple', drawStaple());
-  add(scene, 'bullet_cross', drawCross());
+  // ---- 高精度像素画：道具 / 子弹 / 特效 / 宝箱 / 门 ----
+  Object.entries(drawPropTextures()).forEach(([k, canvas]) => add(scene, k, canvas));
   add(scene, 'p_soft', drawSoft(16));
-  add(scene, 'p_spark', drawSpark());
   add(scene, 'p_scrap', drawPaperBullet());
-
-  ['ink_bottle', 'red_pen', 'draft_paper', 'eraser', 'stamp', 'shredded_paper', 'paperclip', 'paperweight', 'faith'].forEach(k => {
-    add(scene, 'item_' + k, drawItem(k));
-  });
 
   add(scene, 'hud_panel', drawPanel(320, 118, 'rgba(255,212,59,0.55)'));
   add(scene, 'hud_panel_r', drawPanel(240, 86, 'rgba(170,176,255,0.5)'));
@@ -945,22 +925,20 @@ export function generateAllTextures(scene) {
   add(scene, 'joy_knob', drawJoystick(60, true));
   add(scene, 'heart', drawHeart());
   add(scene, 'coin', drawCoin());
-  add(scene, 'door_open', drawDoor(true));
-  add(scene, 'door_closed', drawDoor(false));
-  add(scene, 'chest', drawChest());
   add(scene, 'white', drawWhite());
 
-  // NPC 立绘
+  // NPC 高精度像素立绘
   const npcColors = {
     silent: '#adb5bd', trader: '#ffd43b', top_student: '#74c0fc',
     bystander: '#ced4da', watchman: '#8ce99a',
   };
   Object.entries(npcColors).forEach(([id, color]) => {
-    add(scene, 'npc_' + id, drawNpc(color));
+    add(scene, 'npc_' + id, drawNpcHi(color));
   });
 
-  Object.entries(ROOM_THEMES).forEach(([k, theme]) => {
-    add(scene, 'bg_' + k, drawRoomBackground(theme));
+  // 高精度像素房间背景
+  Object.keys(ROOM_THEMES).forEach(k => {
+    add(scene, 'bg_' + k, drawRoomBgHi(k));
   });
 }
 

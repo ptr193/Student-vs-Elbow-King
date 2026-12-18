@@ -1,4 +1,4 @@
-// BOSS 基类：阶段血量、受击、体素模型同步（WebGL 不可用时退回 Phaser 精灵）
+// BOSS 基类：阶段血量、受击、高精度像素画帧动画
 export class BossBase {
   constructor(scene, opts) {
     this.scene = scene;
@@ -20,18 +20,15 @@ export class BossBase {
     this.flashUntil = 0;
     this.spawnAt = performance.now();
     this.texture = opts.texture;
+    this._tex = this.texture;
+    this._castUntil = 0;
 
-    this.useVoxel = !!scene.voxel && !scene.voxel.failed;
-    if (this.useVoxel) {
-      this.vx = scene.voxel.createBoss(this.id, this.x, this.y);
-    } else {
-      const src = scene.textures.get(this.texture).getSourceImage();
-      this.sprite = scene.add.image(this.x, this.y, this.texture)
-        .setDisplaySize(src.width * 4, src.height * 4)
-        .setDepth(70 + this.y * 0.01);
-      this._baseSX = this.sprite.scaleX;
-      this._baseSY = this.sprite.scaleY;
-    }
+    const src = scene.textures.get(this.texture).getSourceImage();
+    this.sprite = scene.add.image(this.x, this.y, this.texture)
+      .setDisplaySize(src.width, src.height)
+      .setDepth(70 + this.y * 0.01);
+    this._baseSX = this.sprite.scaleX;
+    this._baseSY = this.sprite.scaleY;
   }
 
   getHitBox() {
@@ -43,7 +40,6 @@ export class BossBase {
     if (now < (this.invulnUntil || 0)) return;
     this.hp -= dmg;
     this.flashUntil = now + 100;
-    this.vx?.hit();
     if (this.hp <= 0) {
       if (this.phase < this.maxPhase) this._nextPhase(now);
       else this._defeat(now);
@@ -55,8 +51,7 @@ export class BossBase {
     this.hpMax = this.hpList[this.phase - 1];
     this.hp = this.hpMax;
     this.onPhase(now);
-    this.vx?.setPhase(this.phase);
-    this.vx?.cast();
+    this._castUntil = now + 550;
     this.scene.audio?.phaseChange();
     this.scene._shake?.(240, 0.009);
     this.scene.showBanner(`${this.name} · 第 ${this.phase} 阶段`, this.color);
@@ -64,8 +59,7 @@ export class BossBase {
 
   _defeat(now) {
     this.defeated = true;
-    if (this.useVoxel) this.vx?.setDefeated();
-    else this.sprite?.setTint(0x555555);
+    this.sprite?.setTint(0x555555);
     this.scene.onBossDefeated(this.id, this);
   }
 
@@ -74,26 +68,32 @@ export class BossBase {
   update(dt, now, player) {}
 
   syncSprite(now) {
-    if (this.useVoxel) {
-      this.vx?.sync(this.x, this.y, {});
-    } else if (this.sprite) {
-      this.sprite.setPosition(this.x, this.y);
-      this.sprite.setDepth(70 + this.y * 0.01);
-      const breathe = 1 + Math.sin(now / 480) * 0.015;
-      const k = (now < this.flashUntil ? 1.06 : 1) * breathe;
-      this.sprite.setScale(this._baseSX * k, this._baseSY * k);
-      if (now < this.flashUntil) this.sprite.setTint(0xffffff);
-      else if (!this.defeated) this.sprite.clearTint();
+    if (!this.sprite) return;
+    // 待机 2 帧循环（贴图带 _1 变体）
+    const alt = this.texture + '_1';
+    let key = this.texture;
+    if (this.scene.textures.exists(alt) && Math.floor(now / 520) % 2 === 1) key = alt;
+    if (key !== this._tex) {
+      this._tex = key;
+      this.sprite.setTexture(key);
+      const src = this.scene.textures.get(key).getSourceImage();
+      this.sprite.setDisplaySize(src.width, src.height);
+      this._baseSX = this.sprite.scaleX;
+      this._baseSY = this.sprite.scaleY;
     }
+    this.sprite.setPosition(this.x, this.y);
+    this.sprite.setDepth(70 + this.y * 0.01);
+    // 呼吸缩放 + 受击 / 施法放大反馈
+    const breathe = 1 + Math.sin(now / 480) * 0.018;
+    const cast = now < this._castUntil ? 1.08 : 1;
+    const k = (now < this.flashUntil ? 1.07 : 1) * breathe * cast;
+    this.sprite.setScale(this._baseSX * k, this._baseSY * k);
+    if (now < this.flashUntil) this.sprite.setTint(0xffffff);
+    else if (!this.defeated) this.sprite.clearTint();
   }
 
   destroy() {
-    if (this.useVoxel) {
-      this.vx?.remove(false);
-      this.vx = null;
-    } else {
-      this.sprite?.destroy();
-      this.sprite = null;
-    }
+    this.sprite?.destroy();
+    this.sprite = null;
   }
 }

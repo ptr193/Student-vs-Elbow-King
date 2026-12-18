@@ -25,8 +25,7 @@ const config = {
   parent: 'app',
   width: W,
   height: H,
-  // 透明画布：体素场景由底层 Three.js 渲染，Phaser 只绘制 UI / HUD / 预警层
-  transparent: true,
+  backgroundColor: '#05060c',
   scale: {
     // 横屏 16:9：任意屏幕上等比缩放居中，不拉伸、不裁切
     mode: Phaser.Scale.FIT,

@@ -1,5 +1,6 @@
 import { PLAYER_SPEED, PLAY } from '../core/constants.js';
 
+// 玩家：高精度像素画多帧动画（待机 / 行走 / 攻击）
 export class Player {
   constructor(scene, x, y) {
     this.scene = scene;
@@ -24,19 +25,14 @@ export class Player {
     this.lastFireAt = 0;
     this._moveX = 0;
     this._moveY = 0;
+    this._tex = 'player_idle_0';
+    this._attackUntil = 0;
+    this._attackDur = 170;
 
-    // 体素角色（WebGL 不可用时退回 Phaser 2D 精灵）
-    this.useVoxel = !!scene.voxel && !scene.voxel.failed;
-    if (this.useVoxel) {
-      this.vx = scene.voxel.createPlayer(x, y);
-    } else {
-      this.sprite = scene.add.image(x, y, 'player_0')
-        .setDisplaySize(80, 112)
-        .setDepth(100);
-      this._walkFrame = 0;
-      this._walkAt = 0;
-    }
-    // 护盾光圈（Phaser 叠加层）
+    this.sprite = scene.add.image(x, y, this._tex)
+      .setDisplaySize(80, 112)
+      .setDepth(100);
+    // 护盾光圈
     this.shieldSprite = scene.add.image(x, y, 'p_soft')
       .setDisplaySize(96, 96)
       .setTint(0x74c0fc)
@@ -73,13 +69,17 @@ export class Player {
     if (len > 0.01) this.facingDir = { x: x / len, y: y / len };
   }
 
+  // 开火时播放攻击动画
+  triggerAttack(now = performance.now()) {
+    this._attackUntil = now + this._attackDur;
+  }
+
   takeDamage(now, amount = 1) {
     if (now < this.invincibleUntil) return false;
     if (this.shield > 0) {
       this.shield--;
       this.invincibleUntil = now + 600;
       this.flashUntil = now + 300;
-      this.vx?.hit();
       this.scene.audio?.hit();
       return false;
     }
@@ -88,14 +88,12 @@ export class Player {
       this.hp = 1;
       this.invincibleUntil = now + 1600;
       this.flashUntil = now + 1600;
-      this.vx?.hit();
       this.scene.showBanner('草稿纸生效：你撑住了！', '#ffd43b');
       return false;
     }
     this.hp -= amount;
     this.invincibleUntil = now + 900 + this.invincibleBonus;
     this.flashUntil = now + 900 + this.invincibleBonus;
-    this.vx?.hit();
     this.scene?._onPlayerHurt?.();
     return this.hp <= 0;
   }
@@ -108,39 +106,34 @@ export class Player {
     const moving = Math.abs(this._moveX || 0) > 0.1 || Math.abs(this._moveY || 0) > 0.1;
     const invincible = now < this.invincibleUntil;
     const flashing = now < this.flashUntil;
-    if (this.useVoxel) {
-      this.vx?.sync(this.x, this.y, {
-        dirX: this.facingDir.x,
-        dirY: this.facingDir.y,
-        moving,
-        invincible: invincible && !flashing,
-        speed: 1,
-      });
-    } else if (this.sprite) {
-      // 2D 降级渲染
-      this.sprite.setPosition(this.x, this.y);
-      this.sprite.setFlipX(this.facingX < 0);
-      this.sprite.setDepth(100 + this.y * 0.01);
-      if (moving) {
-        if (now - this._walkAt > 130) {
-          this._walkAt = now;
-          this._walkFrame = 1 - this._walkFrame;
-          this.sprite.setTexture(this._walkFrame ? 'player_1' : 'player_0');
-        }
-      } else if (this._walkFrame !== 0) {
-        this._walkFrame = 0;
-        this.sprite.setTexture('player_0');
-      }
-      if (flashing) {
-        this.sprite.setTint(0xff6b6b);
-        this.sprite.setAlpha(1);
-      } else if (invincible) {
-        this.sprite.clearTint();
-        this.sprite.setAlpha(Math.floor(now / 80) % 2 === 0 ? 0.35 : 1);
-      } else {
-        this.sprite.clearTint();
-        this.sprite.setAlpha(1);
-      }
+
+    // 帧动画状态机
+    let key;
+    if (now < this._attackUntil) {
+      const k = 1 - (this._attackUntil - now) / this._attackDur;
+      key = k < 0.35 ? 'player_attack_0' : k < 0.68 ? 'player_attack_1' : 'player_attack_2';
+    } else if (moving) {
+      key = 'player_walk_' + (Math.floor(now / 110) % 4);
+    } else {
+      key = 'player_idle_' + (Math.floor(now / 460) % 2);
+    }
+    if (key !== this._tex) {
+      this._tex = key;
+      this.sprite.setTexture(key);
+    }
+
+    this.sprite.setPosition(this.x, this.y);
+    this.sprite.setFlipX(this.facingX < 0);
+    this.sprite.setDepth(100 + this.y * 0.01);
+    if (flashing) {
+      this.sprite.setTint(0xff8a8a);
+      this.sprite.setAlpha(1);
+    } else if (invincible) {
+      this.sprite.clearTint();
+      this.sprite.setAlpha(Math.floor(now / 80) % 2 === 0 ? 0.35 : 1);
+    } else {
+      this.sprite.clearTint();
+      this.sprite.setAlpha(1);
     }
     // 护盾
     if (this.shield > 0) {
@@ -152,7 +145,6 @@ export class Player {
   }
 
   destroy() {
-    this.vx?.remove(false);
     this.sprite?.destroy();
     this.shieldSprite.destroy();
   }
