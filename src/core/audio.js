@@ -1,5 +1,25 @@
 // 程序合成音频：Web Audio API，无外部素材
 import { loadSettings } from './save.js';
+// Kenney CC0 界面音效
+import clickUrl from '../assets/kenney/sfx/click_001.ogg';
+import click2Url from '../assets/kenney/sfx/click_002.ogg';
+import selectUrl from '../assets/kenney/sfx/select_001.ogg';
+import backUrl from '../assets/kenney/sfx/back_001.ogg';
+import confirmUrl from '../assets/kenney/sfx/confirmation_001.ogg';
+import errorUrl from '../assets/kenney/sfx/error_001.ogg';
+import openUrl from '../assets/kenney/sfx/open_001.ogg';
+import toggleUrl from '../assets/kenney/sfx/toggle_001.ogg';
+
+const UI_SOUNDS = {
+  click: clickUrl,
+  click2: click2Url,
+  select: selectUrl,
+  back: backUrl,
+  confirm: confirmUrl,
+  error: errorUrl,
+  open: openUrl,
+  toggle: toggleUrl,
+};
 
 class Synth {
   constructor() {
@@ -156,6 +176,8 @@ export class AudioSystem {
   constructor() {
     this.synth = new Synth();
     this._last = {};
+    this._uiEls = {};
+    this._uiVolume = 0.8;
   }
 
   init() {
@@ -163,6 +185,7 @@ export class AudioSystem {
     const s = loadSettings();
     this.synth.setBgmVolume(s.bgmVolume);
     this.synth.setSfxVolume(s.sfxVolume);
+    this._uiVolume = s.sfxVolume;
   }
 
   resume() { this.synth.resume(); }
@@ -171,6 +194,25 @@ export class AudioSystem {
     const s = loadSettings();
     this.synth.setBgmVolume(s.bgmVolume);
     this.synth.setSfxVolume(s.sfxVolume);
+    this._uiVolume = s.sfxVolume;
+  }
+
+  // 播放 Kenney 界面音效（HTMLAudio，独立于 Web Audio 合成器）
+  playUi(name) {
+    const url = UI_SOUNDS[name];
+    if (!url) return;
+    try {
+      let el = this._uiEls[name];
+      if (!el) {
+        el = new Audio(url);
+        el.preload = 'auto';
+        this._uiEls[name] = el;
+      }
+      el.volume = Math.max(0, Math.min(1, this._uiVolume));
+      el.currentTime = 0;
+      const p = el.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
   }
 
   startBgm(type) { this.synth.startBgm(type); }
@@ -193,12 +235,12 @@ export class AudioSystem {
   chargeWarn() { this._play('chargeWarn', this.synth.chargeWarn, 300); }
   readerNoise() { this._play('readerNoise', this.synth.readerNoise, 200); }
   grab() { this._play('grab', this.synth.grab, 200); }
-  quizCorrect() { this._play('quizCorrect', this.synth.quizCorrect, 200); }
-  quizWrong() { this._play('quizWrong', this.synth.quizWrong, 200); }
+  quizCorrect() { this.playUi('confirm'); }
+  quizWrong() { this.playUi('error'); }
   victory() { this._play('victory', this.synth.victory, 200); }
   defeat() { this._play('defeat', this.synth.defeat, 200); }
-  button() { this._play('button', this.synth.button, 40); }
-  pickup() { this._play('pickup', this.synth.pickup, 60); }
+  button() { this.playUi('click'); }
+  pickup() { this.playUi('select'); }
   gold() { this._play('gold', this.synth.gold, 45); }
   skillActivate() { this._play('skillActivate', this.synth.skillActivate, 100); }
   explosion() { this._play('explosion', this.synth.explosion, 80); }

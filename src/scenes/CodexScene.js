@@ -60,6 +60,12 @@ export class CodexScene extends Phaser.Scene {
       const name = this.add.text(x, y - 34, e.unlocked ? e.name : '？？？？', textStyle(18, e.unlocked ? e.color : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
       const desc = this.add.text(x, y + 8, e.unlocked ? e.desc : '尚未遭遇', textStyle(13, '#adb5bd', { align: 'center', wordWrap: { width: 190 } })).setOrigin(0.5);
       this.content.add([box, name, desc]);
+      const iconKey = e.unlocked ? 'k_icon_unlocked' : 'k_icon_locked';
+      if (this.textures.exists(iconKey)) {
+        const icon = this.add.image(x + 88, y - 46, iconKey).setDisplaySize(18, 18)
+          .setTint(e.unlocked ? 0x69db7c : 0x5c6370);
+        this.content.add(icon);
+      }
     });
   }
 

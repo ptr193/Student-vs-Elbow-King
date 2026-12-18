@@ -9,6 +9,7 @@ import { HudScene } from './scenes/HudScene.js';
 import { PauseScene } from './scenes/PauseScene.js';
 import { EndScene } from './scenes/EndScene.js';
 import { InheritScene } from './scenes/InheritScene.js';
+import { RevealScene } from './scenes/RevealScene.js';
 import { EndingScene } from './scenes/EndingScene.js';
 import { CodexScene } from './scenes/CodexScene.js';
 import { CollectionScene } from './scenes/CollectionScene.js';
@@ -43,7 +44,7 @@ const config = {
   },
   scene: [
     BootScene, MenuScene, IntroScene, GameScene, HudScene, PauseScene,
-    EndScene, InheritScene, EndingScene, CodexScene, CollectionScene,
+    EndScene, InheritScene, RevealScene, EndingScene, CodexScene, CollectionScene,
     SettingsScene, AboutScene,
   ],
 };

@@ -967,6 +967,15 @@ export function generateAllTextures(scene) {
   add(scene, 'door_closed', drawDoor(false));
   add(scene, 'white', drawWhite());
 
+  // NPC 立绘（按 NPC 配色）
+  const npcColors = {
+    silent: '#adb5bd', trader: '#ffd43b', top_student: '#74c0fc',
+    bystander: '#ced4da', watchman: '#8ce99a',
+  };
+  Object.entries(npcColors).forEach(([id, color]) => {
+    add(scene, 'npc_' + id, drawNpc(color));
+  });
+
   Object.entries(ROOM_THEMES).forEach(([k, theme]) => {
     add(scene, 'bg_' + k, drawRoomBackground(theme));
   });
@@ -1018,5 +1027,32 @@ function drawWhite() {
   const { c, x } = make(4, 4);
   x.fillStyle = '#fff';
   x.fillRect(0, 0, 4, 4);
+  return c;
+}
+
+// NPC：抽象几何人形，按 NPC 配色区分
+function drawNpc(color) {
+  const { c, x } = make(80, 104);
+  x.fillStyle = 'rgba(0,0,0,0.3)';
+  x.beginPath(); x.ellipse(40, 96, 20, 6, 0, 0, Math.PI * 2); x.fill();
+  // 光晕
+  x.fillStyle = rad(x, 40, 44, 6, 44, [[0, color + '55'], [1, color + '00']]);
+  x.beginPath(); x.arc(40, 44, 44, 0, Math.PI * 2); x.fill();
+  // 身体
+  x.fillStyle = lin(x, 20, 40, 60, 92, [[0, color], [1, '#14161d']]);
+  rr(x, 22, 44, 36, 46, 12); x.fill();
+  x.strokeStyle = '#0d0f14'; x.lineWidth = 2;
+  rr(x, 22, 44, 36, 46, 12); x.stroke();
+  // 头
+  x.fillStyle = rad(x, 36, 22, 3, 18, [[0, '#ffe0bd'], [1, '#c9905a']]);
+  x.beginPath(); x.arc(40, 26, 15, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#2b1a0e'; x.lineWidth = 2; x.stroke();
+  // 头发
+  x.fillStyle = '#17191f';
+  x.beginPath(); x.arc(40, 24, 15, Math.PI * 1.05, Math.PI * 1.95); x.closePath(); x.fill();
+  // 眼睛
+  x.fillStyle = '#17191f';
+  x.beginPath(); x.arc(35, 27, 2, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.arc(45, 27, 2, 0, Math.PI * 2); x.fill();
   return c;
 }

@@ -12,7 +12,7 @@ export const DIFFICULTY = [
 
 export class RunManager {
   constructor() {
-    this.rooms = ROOM_PLAN.map(r => ({ ...r, cleared: false }));
+    this.rooms = this._buildRooms();
     this.roomIndex = 0;
     this.passiveSkill = this._rollSkill();
     this.specialBullet = 'normal';
@@ -28,6 +28,32 @@ export class RunManager {
   _rollSkill() {
     const pool = skills.passive;
     return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  // 每局在子区域内部打乱非 BOSS 房间顺序，BOSS 位置固定
+  _buildRooms() {
+    const rooms = ROOM_PLAN.map(r => ({ ...r, cleared: false }));
+    let i = 0;
+    while (i < rooms.length) {
+      const area = rooms[i].area;
+      let j = i;
+      while (j < rooms.length && rooms[j].area === area) j++;
+      const idxs = [];
+      for (let k = i; k < j; k++) {
+        const t = rooms[k].type;
+        if (k === 0) continue; // 第一间保持战斗房
+        if (t === 'miniBoss' || t === 'stageBoss' || t === 'finalBoss') continue;
+        idxs.push(k);
+      }
+      const shuffled = idxs.map(k => rooms[k]);
+      for (let k = shuffled.length - 1; k > 0; k--) {
+        const t = Math.floor(Math.random() * (k + 1));
+        [shuffled[k], shuffled[t]] = [shuffled[t], shuffled[k]];
+      }
+      idxs.forEach((k, n) => { rooms[k] = shuffled[n]; });
+      i = j;
+    }
+    return rooms;
   }
 
   get room() { return this.rooms[this.roomIndex]; }

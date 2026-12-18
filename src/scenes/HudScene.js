@@ -29,7 +29,11 @@ export class HudScene extends Phaser.Scene {
 
     // 暂停按钮
     const pauseBg = this.add.image(W - 40, 56, 'slot').setDisplaySize(48, 48).setDepth(11).setInteractive({ useHandCursor: true });
-    this.add.text(W - 40, 56, 'II', textStyle(20, '#f8f9fa', { fontStyle: 'bold' })).setOrigin(0.5).setDepth(12);
+    if (this.textures.exists('k_icon_pause')) {
+      this.add.image(W - 40, 56, 'k_icon_pause').setDisplaySize(24, 24).setTint(0xf8f9fa).setDepth(12);
+    } else {
+      this.add.text(W - 40, 56, 'II', textStyle(20, '#f8f9fa', { fontStyle: 'bold' })).setOrigin(0.5).setDepth(12);
+    }
     pauseBg.on('pointerdown', () => { this.gameScene.pauseGame(); });
 
     // 左下：技能 + 特殊弹
@@ -77,6 +81,10 @@ export class HudScene extends Phaser.Scene {
     // 抽查答题
     this.quizGroup = null;
     this.quizTimer = 0;
+
+    // 交易员商店
+    this.shopGroup = null;
+    this.shopRef = null;
 
     this.events.once('shutdown', () => {
       this.quizGroup = null;
@@ -173,6 +181,63 @@ export class HudScene extends Phaser.Scene {
 
     // 抽查答题
     this._updateQuiz(g, now);
+
+    // 交易员商店
+    this._updateShop(g);
+  }
+
+  _updateShop(g) {
+    const shop = g.shop;
+    if (!shop) {
+      if (this.shopGroup) {
+        this.shopGroup.destroy(true);
+        this.shopGroup = null;
+        this.shopRef = null;
+      }
+      return;
+    }
+    if (!this.shopGroup || this.shopRef !== shop) {
+      if (this.shopGroup) this.shopGroup.destroy(true);
+      this.shopRef = shop;
+      const group = this.add.container(0, 0).setDepth(70);
+      const overlay = this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.78);
+      const panel = this.add.image(W / 2, H / 2, 'ui_panel').setDisplaySize(780, 440);
+      const title = this.add.text(W / 2, H / 2 - 170, `${shop.npcName} 的摊位`, textStyle(30, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+      const hint = this.add.text(W / 2, H / 2 - 128, `当前金币：${g.run.gold}（点击道具购买，最多携带 3 件）`, textStyle(16, '#adb5bd')).setOrigin(0.5);
+      group.add([overlay, panel, title, hint]);
+      this.shopHint = hint;
+      this.shopItems = [];
+      shop.items.forEach((entry, i) => {
+        const x = W / 2 - 240 + i * 240;
+        const y = H / 2 + 10;
+        const box = this.add.image(x, y, 'slot').setDisplaySize(200, 190).setInteractive({ useHandCursor: true });
+        box.on('pointerdown', () => g.buyShopItem(i));
+        const icon = this.add.image(x, y - 44, entry.def.icon).setDisplaySize(56, 56);
+        const name = this.add.text(x, y + 12, entry.def.name, textStyle(18, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+        const desc = this.add.text(x, y + 40, entry.def.desc, textStyle(12, '#adb5bd', { align: 'center', wordWrap: { width: 176 } })).setOrigin(0.5);
+        const price = this.add.text(x, y + 76, `${entry.price} 金币`, textStyle(16, '#f8f9fa')).setOrigin(0.5);
+        group.add([box, icon, name, desc, price]);
+        this.shopItems.push({ box, icon, name, desc, price, entry });
+      });
+      const closeBtn = this.add.image(W / 2, H / 2 + 170, 'slot').setDisplaySize(150, 46).setInteractive({ useHandCursor: true });
+      const closeTxt = this.add.text(W / 2, H / 2 + 170, '离开', textStyle(18, '#f8f9fa')).setOrigin(0.5);
+      closeBtn.on('pointerdown', () => g.closeShop());
+      group.add([closeBtn, closeTxt]);
+      this.shopGroup = group;
+    }
+    // 更新已售出状态
+    if (this.shopHint) {
+      this.shopHint.setText(`当前金币：${g.run.gold}（点击道具购买，最多携带 3 件）`);
+    }
+    if (this.shopItems) {
+      this.shopItems.forEach(s => {
+        if (s.entry.sold) {
+          s.price.setText('已售出').setColor('#69db7c');
+          s.box.setAlpha(0.45);
+          s.icon.setAlpha(0.35);
+        }
+      });
+    }
   }
 
   _updateQuiz(g, now) {

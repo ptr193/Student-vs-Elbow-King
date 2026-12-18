@@ -12,6 +12,7 @@ import { BossBulletin } from '../entities/BossBulletin.js';
 import { BossTribunal } from '../entities/BossTribunal.js';
 import { BossZJW } from '../entities/BossZJW.js';
 import { RunManager, getItemById, getBulletById } from '../systems/RunManager.js';
+import { NpcManager } from '../systems/NpcManager.js';
 import { loadMeta, saveMeta, rollNextRebel } from '../core/save.js';
 import departureLines from '../data/departure_lines.json';
 import itemsCfg from '../config/items.json';
@@ -101,6 +102,9 @@ export class GameScene extends Phaser.Scene {
     this.cageGfx = this.add.graphics().setDepth(32);
 
     // 输入
+    this.npcMgr = new NpcManager(this);
+    this.shop = null;
+    this.pendingShop = null;
     this.inputCtrl = new InputController(this);
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-ONE', () => this.useItem(0));
@@ -202,6 +206,9 @@ export class GameScene extends Phaser.Scene {
     this.quiz = null;
     this.tilt = null;
     if (this.boss) { this.boss.destroy(); this.boss = null; }
+    this.npcMgr.clear();
+    this.shop = null;
+    this.pendingShop = null;
     this.zoneGfx.clear();
     this.cageGfx.clear();
 
@@ -259,6 +266,8 @@ export class GameScene extends Phaser.Scene {
       }
     } else if (room.type === 'item') {
       this._spawnDrop(this.run.rollItem(), PLAY.x + PLAY.w * 0.55, H / 2);
+      const npc = this.npcMgr.trySpawn(PLAY.x + PLAY.w * 0.75, H / 2 + 50);
+      if (npc) this.showBanner(`遇到了 ${npc.def.name}`, npc.def.color, 1800);
     } else if (room.type === 'rest') {
       this.player.heal(1);
       this.showBanner('休息房：回复 1 格血', '#51cf66');
@@ -280,6 +289,23 @@ export class GameScene extends Phaser.Scene {
     if (this.successionPending && !this.inherited && this.run.roomIndex >= this.successionPending.roomIndex) {
       this.time.delayedCall(600, () => this._triggerSuccession());
     }
+
+    // C3：得知身份后的独白
+    if (room.area === 4 && this.run.identityRevealed && !this._c3LineShown) {
+      this._c3LineShown = true;
+      this.time.delayedCall(700, () => {
+        if (!this.dialogueActive) {
+          this.showDialogue('起义军', '……我知道自己是谁了。但我还是要走下去。', '#ffd43b');
+        }
+      });
+    }
+  }
+
+  // 身份揭示过场结束
+  onRevealDone() {
+    this.run.identityRevealed = true;
+    this.showBanner('身份已揭示：你曾是肘击王最得意的门生', '#cc5de8', 2800);
+    this.scene.resume();
   }
 
   _triggerSuccession() {
@@ -377,6 +403,49 @@ export class GameScene extends Phaser.Scene {
   closeDialogue() {
     this.dialogueActive = false;
     this.dialogue = null;
+    if (this.pendingShop) {
+      const { npcName } = this.pendingShop;
+      this.pendingShop = null;
+      this._openShop(npcName);
+    }
+  }
+
+  // ===== 交易员商店 =====
+  _openShop(npcName) {
+    const items = [];
+    for (let i = 0; i < 3; i++) {
+      const def = this.run.rollItem(true);
+      const price = def.rarity === '史诗' ? 160 : def.rarity === '稀有' ? 110 : 60;
+      items.push({ def, price, sold: false });
+    }
+    this.shop = { npcName, items };
+    this.audio?.button();
+  }
+
+  buyShopItem(i) {
+    if (!this.shop) return;
+    const entry = this.shop.items[i];
+    if (!entry || entry.sold) return;
+    if (this.run.gold < entry.price) {
+      this.showBanner('金币不足', '#fa5252', 1400);
+      this.audio?.playUi('error');
+      return;
+    }
+    if (this.run.inventory.length >= 3) {
+      this.showBanner('道具栏已满', '#fa5252', 1400);
+      this.audio?.playUi('error');
+      return;
+    }
+    this.run.gold -= entry.price;
+    this.run.addItem(entry.def);
+    entry.sold = true;
+    this.audio?.pickup();
+    this.showBanner(`购买了 ${entry.def.name}`, '#ffd43b', 1600);
+  }
+
+  closeShop() {
+    this.shop = null;
+    this.audio?.button();
   }
 
   spawnParticles(x, y, color = '#ffd43b', n = 6) {
@@ -421,6 +490,12 @@ export class GameScene extends Phaser.Scene {
 
     // 对话中：暂停战斗逻辑
     if (this.dialogueActive) {
+      this.player.syncSprite(now);
+      return;
+    }
+
+    // 商店中：暂停战斗
+    if (this.shop) {
       this.player.syncSprite(now);
       return;
     }
@@ -475,6 +550,7 @@ export class GameScene extends Phaser.Scene {
     this._updateRings(dt, now);
     this._updateCage(now);
     this._updateDrops(now);
+    this.npcMgr.update(now);
     this._collide(now);
 
     // 房间清空判定
@@ -947,11 +1023,19 @@ export class GameScene extends Phaser.Scene {
     meta.codex.bosses[id + '_defeated'] = 1;
     saveMeta(meta);
 
+    // 小 BOSS 击败后解救一名 NPC
+    if (id !== 'zjw' && id !== 'bulletin' && id !== 'tribunal') {
+      this.time.delayedCall(1200, () => {
+        const npc = this.npcMgr.trySpawn(boss.x - 100, boss.y + 70);
+        if (npc) this.showBanner(`解救：${npc.def.name}`, npc.def.color, 1800);
+      });
+    }
+
     // 叙事
     if (id === 'tribunal') {
-      this.time.delayedCall(1400, () => {
-        this.showDialogue('审判台', '判决书缓缓展开……上面写着你的名字，和你的来历。', '#cc5de8');
-        this.run.identityRevealed = true;
+      this.time.delayedCall(1500, () => {
+        this.scene.pause();
+        this.scene.launch('Reveal');
       });
     } else if (id === 'zjw') {
       this.won = true;

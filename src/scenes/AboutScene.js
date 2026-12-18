@@ -23,6 +23,8 @@ export class AboutScene extends Phaser.Scene {
       '  暂停：ESC / 右上角暂停按钮',
       '',
       '死亡不是终点——下一任起义军会接过你的装备继续前进。',
+      '',
+      '素材：Kenney (CC0) UI 套件 / 图标 / 界面音效；角色与场景为程序化生成。',
     ];
     this.add.text(220, 130, lines.join('\n'), textStyle(18, '#dee2e6', { lineSpacing: 8 })).setOrigin(0, 0);
 

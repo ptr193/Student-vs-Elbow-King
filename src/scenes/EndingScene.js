@@ -50,6 +50,17 @@ export class EndingScene extends Phaser.Scene {
     });
   }
 
+  update() {
+    // 星战字幕透视：越往上越小
+    if (this.stage !== 'crawl' || !this.lineObjs) return;
+    const layerY = this.crawlLayer.y;
+    for (const t of this.lineObjs) {
+      const wy = t.y + layerY;
+      const k = Phaser.Math.Clamp(1.1 - (wy / H) * 0.5, 0.55, 1.1);
+      t.setScale(k);
+    }
+  }
+
   _showCredits() {
     if (this.stage === 'credits') return;
     this.stage = 'credits';

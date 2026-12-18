@@ -45,18 +45,18 @@ export class MenuScene extends Phaser.Scene {
     const rightX = W / 2 + btnW / 2 + gap / 2;
     const y0 = H * 0.44;
     const items = [
-      { label: '开始征程', primary: true, onClick: () => this._start() },
-      { label: '图鉴', onClick: () => this.scene.start('Codex') },
-      { label: '收藏', onClick: () => this.scene.start('Collection') },
-      { label: '设置', onClick: () => this.scene.start('Settings') },
-      { label: '关于', onClick: () => this.scene.start('About') },
+      { label: '开始征程', primary: true, icon: 'k_icon_target', onClick: () => this._start() },
+      { label: '图鉴', icon: 'k_icon_trophy', onClick: () => this.scene.start('Codex') },
+      { label: '收藏', icon: 'k_icon_star', onClick: () => this.scene.start('Collection') },
+      { label: '设置', icon: 'k_icon_gear', onClick: () => this.scene.start('Settings') },
+      { label: '关于', icon: 'k_icon_info', onClick: () => this.scene.start('About') },
     ];
     items.forEach((it, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = col === 0 ? leftX : rightX;
       const y = y0 + row * (btnH + gap);
-      addButton(this, x, y, btnW, btnH, it.label, it.onClick, { primary: it.primary, fontSize: 24 });
+      addButton(this, x, y, btnW, btnH, it.label, it.onClick, { primary: it.primary, fontSize: 24, icon: it.icon });
     });
 
     // 底部信息
