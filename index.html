@@ -18,12 +18,28 @@
     overscroll-behavior: none;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   }
+  /* 体素 3D 场景层（Three.js），位于 Phaser UI 画布之下 */
+  #voxel {
+    position: fixed;
+    left: 0; top: 0; right: 0; bottom: 0;
+    width: 100%; height: 100%;
+    background: #05060c;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  #voxel canvas {
+    position: fixed;
+    display: block;
+    pointer-events: none;
+  }
   #app {
     position: fixed;
     left: 0; top: 0; right: 0; bottom: 0;
     width: 100%; height: 100%;
-    background: #000;
+    background: transparent;
     overflow: hidden;
+    z-index: 1;
   }
   /* Phaser Scale.FIT 自动管理 canvas 尺寸 */
   #app canvas {
@@ -34,6 +50,7 @@
 </style>
 </head>
 <body>
+<div id="voxel"></div>
 <div id="app"></div>
 <script type="module" src="/src/main.js"></script>
 </body>

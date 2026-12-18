@@ -29,12 +29,18 @@ export class Enemy {
     this.attackMult = opts.attackMult || 1;
     this.goldMult = opts.goldMult || 1;
 
-    const size = def.spriteSize || Math.round(this.radius * 3);
-    this.sprite = scene.add.image(x, y, `enemy_${id}`)
-      .setDisplaySize(size, size)
-      .setDepth(60 + y * 0.01);
-    this._baseSX = this.sprite.scaleX;
-    this._baseSY = this.sprite.scaleY;
+    // 体素怪物（WebGL 不可用时退回 Phaser 2D 精灵）
+    this.useVoxel = !!scene.voxel && !scene.voxel.failed;
+    if (this.useVoxel) {
+      this.vx = scene.voxel.createEnemy(id, x, y);
+    } else {
+      const size = def.spriteSize || Math.round(this.radius * 3);
+      this.sprite = scene.add.image(x, y, `enemy_${id}`)
+        .setDisplaySize(size, size)
+        .setDepth(60 + y * 0.01);
+      this._baseSX = this.sprite.scaleX;
+      this._baseSY = this.sprite.scaleY;
+    }
     // 血条（精英怪显示）
     if (this.kind === 'elite') {
       this.hpBarBg = scene.add.rectangle(x, y - this.radius - 12, 48, 6, 0x000000, 0.6).setDepth(70);
@@ -65,6 +71,7 @@ export class Enemy {
         this.y += mvy * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this.vx?.attack(nx, ny);
           this.scene.spawnEnemyBullet(this.x, this.y, nx, ny, { speed: 330, texture: 'bullet_ink', size: 22, damage: 1 });
         }
         break;
@@ -76,6 +83,7 @@ export class Enemy {
         this.y += ny * speed * rush * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this.vx?.attack(nx, ny);
           this.scene.spawnEnemyBullet(this.x, this.y, nx, ny, { speed: 430, texture: 'bullet_enemy', size: 24, damage: 1 });
         }
         break;
@@ -96,6 +104,7 @@ export class Enemy {
         this.y += Math.sin(a) * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this.vx?.attack(nx, ny);
           this.diveUntil = now + 420;
         }
         break;
@@ -134,6 +143,7 @@ export class Enemy {
         this.y += (my / ml) * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this.vx?.attack(nx, ny);
           this.scene.spawnEnemyBullet(this.x, this.y, nx, ny, { speed: 380, texture: 'bullet_player', size: 22, damage: 1 });
         }
         break;
@@ -148,6 +158,7 @@ export class Enemy {
         this.y += mvy * speed * dt;
         if (now >= this.nextAttackAt) {
           this.nextAttackAt = now + this.attackCd / this.attackMult;
+          this.vx?.attack(nx, ny);
           const base = Math.atan2(ny, nx);
           for (let i = -2; i <= 2; i++) {
             const a = base + i * 0.22;
@@ -168,20 +179,24 @@ export class Enemy {
     this.x = Math.max(PLAY.x + pad, Math.min(PLAY.x + PLAY.w - pad, this.x));
     this.y = Math.max(PLAY.y + pad, Math.min(PLAY.y + PLAY.h - pad, this.y));
 
-    // 同步精灵
-    this.sprite.setPosition(this.x, this.y);
-    this.sprite.setDepth(60 + this.y * 0.01);
-    const flash = now < this.flashUntil;
-    if (flash) {
-      this.sprite.setTint(0xffffff);
-      this.sprite.setScale(this._baseSX * 1.12, this._baseSY * 1.12);
-    } else {
-      this.sprite.clearTint();
-      this.sprite.setScale(this._baseSX, this._baseSY);
+    // 同步模型
+    if (this.useVoxel) {
+      this.vx?.sync(this.x, this.y, {
+        dirX: nx, dirY: ny, moving: true,
+        speed: Math.max(0.35, speed / 140),
+      });
+    } else if (this.sprite) {
+      this.sprite.setPosition(this.x, this.y);
+      this.sprite.setDepth(60 + this.y * 0.01);
+      if (now < this.flashUntil) {
+        this.sprite.setTint(0xffffff);
+        this.sprite.setScale(this._baseSX * 1.12, this._baseSY * 1.12);
+      } else {
+        this.sprite.clearTint();
+        this.sprite.setScale(this._baseSX, this._baseSY);
+      }
+      this.sprite.y = this.y + Math.sin(now / 320 + this.wobble) * 2;
     }
-    // 轻微呼吸/浮动
-    const bob = Math.sin(now / 320 + this.wobble) * 2;
-    this.sprite.y = this.y + bob;
 
     if (this.hpBar) {
       this.hpBarBg.setPosition(this.x, this.y - this.radius - 12);
@@ -194,6 +209,7 @@ export class Enemy {
     if (this.dead) return;
     this.hp -= dmg;
     this.flashUntil = now + 100;
+    this.vx?.hit();
     // 击退
     if (kx || ky) {
       const len = Math.hypot(kx, ky) || 1;
@@ -217,10 +233,15 @@ export class Enemy {
     }
   }
 
-  destroy() {
-    this.sprite?.destroy();
+  destroy(withBurst = false) {
+    if (this.useVoxel) {
+      this.vx?.remove(withBurst);
+      this.vx = null;
+    } else {
+      this.sprite?.destroy();
+      this.sprite = null;
+    }
     this.hpBar?.destroy();
     this.hpBarBg?.destroy();
-    this.sprite = null;
   }
 }

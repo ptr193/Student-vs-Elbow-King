@@ -14,6 +14,7 @@ import { BossZJW } from '../entities/BossZJW.js';
 import { RunManager, getItemById, getBulletById } from '../systems/RunManager.js';
 import { NpcManager } from '../systems/NpcManager.js';
 import { loadMeta, saveMeta, rollNextRebel, loadSettings } from '../core/save.js';
+import { VoxelWorld } from '../voxel/VoxelWorld.js';
 import departureLines from '../data/departure_lines.json';
 import itemsCfg from '../config/items.json';
 
@@ -52,12 +53,18 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < this.run.roomIndex; i++) this.run.rooms[i].cleared = true;
     }
 
-    // 背景
-    this.bgImage = this.add.image(0, 0, 'bg_C1A').setOrigin(0, 0).setDepth(0);
-
-    // 门
-    this.door = this.add.image(DOOR.x + DOOR.w / 2, DOOR.y + DOOR.h / 2, 'door_closed')
-      .setDisplaySize(56, 140).setDepth(5);
+    // 体素世界（Three.js 渲染，Phaser 透明叠加 UI）
+    this.voxel = new VoxelWorld();
+    this.useVoxel = !this.voxel.failed;
+    if (this.useVoxel) {
+      this.voxel.setRoom(this.run.area.bg);
+      this.voxel.setDoor(false);
+    } else {
+      // WebGL 不可用：退回 Phaser 2D 渲染
+      this.bgImage = this.add.image(0, 0, 'bg_C1A').setOrigin(0, 0).setDepth(0);
+      this.door = this.add.image(DOOR.x + DOOR.w / 2, DOOR.y + DOOR.h / 2, 'door_closed')
+        .setDisplaySize(56, 140).setDepth(5);
+    }
 
     // 玩家
     this.player = new Player(this, PLAY.x + 90, H / 2);
@@ -131,7 +138,20 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.inputCtrl?.destroy();
       this.scene.stop('Hud');
+      this.voxel?.dispose();
+      this.voxel = null;
     });
+  }
+
+  // 出口门状态（体素 / 2D 降级）
+  _setDoor(open) {
+    if (this.useVoxel) this.voxel?.setDoor(open);
+    else this.door?.setTexture(open ? 'door_open' : 'door_closed');
+  }
+
+  _removeDropObj(d) {
+    d.voxelObj?.remove(false);
+    d.sprite?.destroy();
   }
 
   // ================= 技能 / 道具 =================
@@ -200,7 +220,7 @@ export class GameScene extends Phaser.Scene {
     this.zones.forEach(z => this._destroyZone(z));
     this.zones = [];
     this.rings = [];
-    this.drops.forEach(d => d.sprite?.destroy());
+    this.drops.forEach(d => this._removeDropObj(d));
     this.drops = [];
     this.slowZones = [];
     this.cage = null;
@@ -210,20 +230,17 @@ export class GameScene extends Phaser.Scene {
     this.npcMgr.clear();
     this.shop = null;
     this.pendingShop = null;
-    if (this.chest) { this.chest.sprite?.destroy(); this.chest = null; }
+    if (this.chest) {
+      this.chest.voxelObj?.remove(false);
+      this.chest.sprite?.destroy();
+      this.chest = null;
+    }
     this.zoneGfx.clear();
     this.cageGfx.clear();
 
-    // 背景
-    if (!this.bgImage || !this.bgImage.scene) {
-      this.bgImage = this.add.image(0, 0, 'bg_' + area.bg).setOrigin(0, 0).setDepth(0);
-    } else {
-      this.bgImage.setTexture('bg_' + area.bg);
-    }
-    if (!this.door || !this.door.scene) {
-      this.door = this.add.image(DOOR.x + DOOR.w / 2, DOOR.y + DOOR.h / 2, 'door_closed')
-        .setDisplaySize(56, 140).setDepth(5);
-    }
+    // 房间主题
+    if (this.useVoxel) this.voxel?.setRoom(area.bg);
+    else this.bgImage?.setTexture('bg_' + area.bg);
 
     // 玩家回到左侧入口
     this.player.x = PLAY.x + 90;
@@ -232,7 +249,7 @@ export class GameScene extends Phaser.Scene {
 
     // 房间状态
     this.roomCleared = !!room.cleared || room.type === 'item' || room.type === 'rest';
-    this.door.setTexture(this.roomCleared ? 'door_open' : 'door_closed');
+    this._setDoor(this.roomCleared);
     this.roomEnterLock = true;
     this.time.delayedCall(300, () => { this.roomEnterLock = false; });
 
@@ -352,22 +369,33 @@ export class GameScene extends Phaser.Scene {
 
   _spawnDrop(itemDef, x, y, cost = 0) {
     if (!itemDef) return;
-    const sprite = this.add.image(x, y, itemDef.icon).setDisplaySize(48, 48).setDepth(45);
-    this.tweens.add({ targets: sprite, y: y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.drops.push({ x, y, item: itemDef, sprite, cost });
+    let voxelObj = null, sprite = null;
+    if (this.useVoxel) {
+      voxelObj = this.voxel?.createItem(itemDef.icon, x, y);
+    } else {
+      sprite = this.add.image(x, y, itemDef.icon).setDisplaySize(48, 48).setDepth(45);
+      this.tweens.add({ targets: sprite, y: y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    this.drops.push({ x, y, item: itemDef, voxelObj, sprite, cost });
   }
 
   _spawnChest(x, y) {
-    const sprite = this.add.image(x, y, 'chest').setDisplaySize(54, 48).setDepth(46);
-    this.tweens.add({ targets: sprite, y: y - 5, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.chest = { x, y, sprite, opened: false };
+    let voxelObj = null, sprite = null;
+    if (this.useVoxel) {
+      voxelObj = this.voxel?.createChest(x, y);
+    } else {
+      sprite = this.add.image(x, y, 'chest').setDisplaySize(54, 48).setDepth(46);
+      this.tweens.add({ targets: sprite, y: y - 5, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    this.chest = { x, y, voxelObj, sprite, opened: false };
   }
 
   _openChest(now) {
     if (!this.chest || this.chest.opened) return;
     this.chest.opened = true;
     const c = this.chest;
-    c.sprite.destroy();
+    c.voxelObj?.open();
+    c.sprite?.destroy();
     this.chest = null;
     const gold = 80;
     this.run.addGold(gold);
@@ -479,6 +507,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   spawnParticles(x, y, color = '#ffd43b', n = 6) {
+    if (this.useVoxel) {
+      // 体素碎片粒子
+      this.voxel?.burst(x, y, color, n);
+      return;
+    }
     let tint = 0xffd43b;
     try { tint = Phaser.Display.Color.HexStringToColor(color).color; } catch (e) {}
     for (let i = 0; i < n; i++) {
@@ -517,6 +550,7 @@ export class GameScene extends Phaser.Scene {
     const s = loadSettings();
     if (!s.shake) return;
     this.cameras.main.shake(duration, intensity);
+    this.voxel?.shake(duration, intensity);
   }
 
   _onPlayerHurt() {
@@ -643,7 +677,8 @@ export class GameScene extends Phaser.Scene {
     let dir = this.inputCtrl.getAimDir(this.player.x, this.player.y);
     if (!dir) dir = this._autoAim();
     if (!dir) dir = { x: this.player.facingX, y: 0 };
-    this.player.setFacing(dir.x);
+    this.player.setFacing(dir.x, dir.y);
+    this.player.vx?.attack(dir.x, dir.y);
 
     const bulletDef = getBulletById(this.run.specialBullet);
     const useSpecial = this.run.specialBullet !== 'normal' && this.run.specialAmmo > 0;
@@ -680,10 +715,14 @@ export class GameScene extends Phaser.Scene {
     this.audio?.shoot();
 
     // 枪口闪光
-    const mx = this.player.x + dir.x * 36;
-    const my = this.player.y + dir.y * 36;
-    const flash = this.add.image(mx, my, 'p_spark').setDisplaySize(32, 32).setDepth(78).setAlpha(0.95);
-    this.tweens.add({ targets: flash, alpha: 0, scale: 0.35, duration: 90, onComplete: () => flash.destroy() });
+    const mx = this.player.x + dir.x * 38;
+    const my = this.player.y + dir.y * 38;
+    if (this.useVoxel) {
+      this.voxel?.burst(mx, my, useSpecial ? '#cc5de8' : '#ffd43b', 4, { size: 5, spread: 55, up: 70, life: 0.16, y0: 30 });
+    } else {
+      const flash = this.add.image(mx, my, 'p_spark').setDisplaySize(32, 32).setDepth(78).setAlpha(0.95);
+      this.tweens.add({ targets: flash, alpha: 0, scale: 0.35, duration: 90, onComplete: () => flash.destroy() });
+    }
     if (useSpecial || damage >= 2) this._shake(45, 0.002);
   }
 
@@ -863,7 +902,7 @@ export class GameScene extends Phaser.Scene {
         }
         this.audio?.pickup();
         this.spawnParticles(d.x, d.y, '#ffd43b', 8);
-        d.sprite.destroy();
+        this._removeDropObj(d);
         this.drops.splice(i, 1);
       }
     }
@@ -1040,7 +1079,7 @@ export class GameScene extends Phaser.Scene {
   _clearRoom() {
     this.roomCleared = true;
     this.run.room.cleared = true;
-    this.door.setTexture('door_open');
+    this._setDoor(true);
     this.showBanner('房间清空！前往右侧出口 →', '#51cf66', 2200);
     this.audio?.skillActivate();
   }
@@ -1076,7 +1115,7 @@ export class GameScene extends Phaser.Scene {
     if (Math.random() < 0.08) {
       this._spawnDrop(this.run.rollItem(), enemy.x, enemy.y);
     }
-    enemy.destroy();
+    enemy.destroy(true);
   }
 
   onBossDefeated(id, boss) {
@@ -1085,7 +1124,7 @@ export class GameScene extends Phaser.Scene {
     this.hitStopUntil = performance.now() + 120;
     this.roomCleared = true;
     if (this.run.room) this.run.room.cleared = true;
-    this.door.setTexture('door_open');
+    this._setDoor(true);
     // 给玩家时间看清结算 / 对话
     this.roomEnterLock = true;
     this.time.delayedCall(2400, () => { this.roomEnterLock = false; });
@@ -1141,6 +1180,7 @@ export class GameScene extends Phaser.Scene {
     if (this.gameOver || this.won) return;
     this.gameOver = true;
     this._shake(320, 0.011);
+    this.player.vx?.kill();
     this.audio?.defeat();
 
     const meta = loadMeta();

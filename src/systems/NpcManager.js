@@ -12,6 +12,7 @@ export class NpcManager {
 
   clear() {
     if (this.active) {
+      this.active.vx?.remove(false);
       this.active.sprite?.destroy();
       this.active.label?.destroy();
       this.active = null;
@@ -29,22 +30,31 @@ export class NpcManager {
   }
 
   spawn(def, x, y) {
-    const sprite = this.scene.add.image(x, y, 'npc_' + def.id)
-      .setDisplaySize(60, 78)
-      .setDepth(55 + y * 0.01);
+    const useVoxel = !!this.scene.voxel && !this.scene.voxel.failed;
+    let vx = null, sprite = null;
+    if (useVoxel) {
+      vx = this.scene.voxel.createNpc(def, x, y);
+    } else {
+      sprite = this.scene.add.image(x, y, 'npc_' + def.id)
+        .setDisplaySize(60, 78)
+        .setDepth(55 + y * 0.01);
+      this.scene.tweens.add({ targets: sprite, y: y - 6, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
     const label = this.scene.add.text(x, y - 52, def.name, {
       fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
       fontSize: '15px', color: def.color, fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(56);
-    this.scene.tweens.add({ targets: sprite, y: y - 6, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.active = { def, x, y, sprite, label, interacted: false };
+    this.active = { def, x, y, vx, sprite, label, interacted: false };
     return this.active;
   }
 
   update(now) {
     const npc = this.active;
-    if (!npc || npc.interacted) return;
+    if (!npc) return;
     const p = this.scene.player;
+    // NPC 面向玩家
+    npc.vx?.setYawDir(p.x - npc.x, p.y - npc.y);
+    if (npc.interacted) return;
     if (Math.hypot(p.x - npc.x, p.y - npc.y) < 58) {
       this.interact(npc);
     }

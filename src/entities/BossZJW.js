@@ -18,7 +18,9 @@ export class BossZJW extends BossBase {
   }
 
   onPhase(now) {
-    this.sprite.setTexture('boss_zjw2');
+    this.vx?.setPhase(2);
+    this.sprite?.setTexture('boss_zjw2');
+    this.vx?.setCharging(false);
     this.chargeState = 'idle';
     this.nextChargeAt = now + 2800;
     this.nextBarrageAt = now + 1800;
@@ -56,6 +58,7 @@ export class BossZJW extends BossBase {
       const p2 = this.phase === 2;
       this.nextBarrageAt = now + (p2 ? 1400 : 1900);
       const n = p2 ? 7 : 5;
+      this.vx?.cast();
       const base = Math.atan2(player.y - this.y, player.x - this.x);
       const spread = 0.75;
       for (let i = 0; i < n; i++) {
@@ -75,6 +78,7 @@ export class BossZJW extends BossBase {
             this.chargeState = 'prepare';
             this.chargeUntil = now + 700;
             this.chargeDir = player.x < this.x ? -1 : 1;
+            this.vx?.setCharging(true);
             this.scene.audio?.chargeWarn();
             this.scene.showBanner('肘击王蓄力冲撞——躲开！', '#ff006e');
           }
@@ -97,6 +101,7 @@ export class BossZJW extends BossBase {
           if (hitWall || now >= this.chargeUntil) {
             this.chargeState = 'recover';
             this.chargeUntil = now + 900;
+            this.vx?.setCharging(false);
           }
           break;
         }
