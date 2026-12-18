@@ -39,13 +39,11 @@ export class BossTimer extends BossBase {
       for (let i = 0; i < count; i++) {
         const bx = PLAY.x + 80 + Math.random() * (PLAY.w - 160);
         const by = PLAY.y + 80 + Math.random() * (PLAY.h - 160);
-        const useVoxel = !!this.scene.voxel && !this.scene.voxel.failed;
-        const vx = useVoxel ? this.scene.voxel.createBomb(bx, by) : null;
-        const sprite = useVoxel ? null : this.scene.add.image(bx, by, 'bullet_enemy').setDisplaySize(32, 32).setDepth(40);
+        const sprite = this.scene.add.image(bx, by, 'bullet_enemy').setDisplaySize(32, 32).setDepth(40);
         const label = this.scene.add.text(bx, by - 32, '5', {
           fontFamily: 'sans-serif', fontSize: '18px', color: '#ffffff', fontStyle: 'bold',
         }).setOrigin(0.5).setDepth(41);
-        this.bombs.push({ x: bx, y: by, until: now + fuse, fuse, vx, sprite, label, exploded: false });
+        this.bombs.push({ x: bx, y: by, until: now + fuse, fuse, sprite, label, exploded: false });
       }
       this.scene.showBanner('倒计时炸弹出现！射击击碎它们', '#ff6b6b');
     }
@@ -57,12 +55,10 @@ export class BossTimer extends BossBase {
       b.label.setText(Math.ceil(remain / 1000).toString());
       b.label.setColor(remain < 1500 ? '#ff6b6b' : '#ffffff');
       const pulse = 1 + Math.sin(now / 100) * 0.08;
-      if (b.vx) b.vx.setPulse(pulse);
-      else if (b.sprite) b.sprite.setScale((32 / b.sprite.width) * pulse, (32 / b.sprite.height) * pulse);
+      if (b.sprite) b.sprite.setScale((32 / b.sprite.width) * pulse, (32 / b.sprite.height) * pulse);
       if (remain <= 0) {
         b.exploded = true;
         this._explode(b, player, now);
-        b.vx?.remove();
         b.sprite?.destroy();
         b.label.destroy();
         this.bombs.splice(i, 1);
@@ -110,7 +106,6 @@ export class BossTimer extends BossBase {
     for (let i = 0; i < this.bombs.length; i++) {
       const b = this.bombs[i];
       if (Math.hypot(b.x - bx, b.y - by) < 34) {
-        b.vx?.remove();
         b.sprite?.destroy();
         b.label.destroy();
         this.bombs.splice(i, 1);
@@ -123,7 +118,7 @@ export class BossTimer extends BossBase {
 
   destroy() {
     super.destroy();
-    this.bombs.forEach(b => { b.vx?.remove(); b.sprite?.destroy(); b.label.destroy(); });
+    this.bombs.forEach(b => { b.sprite?.destroy(); b.label.destroy(); });
     this.bombs = [];
   }
 }

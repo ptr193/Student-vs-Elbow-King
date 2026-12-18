@@ -1,7 +1,7 @@
 // 高精度像素画绘制工具：以整数像素为单位绘制形状、分色阶明暗与像素描边
 const _probe = { c: document.createElement('canvas'), x: null };
 _probe.c.width = _probe.c.height = 1;
-_probe.x = _probe.c.getContext('2d');
+_probe.x = _probe.c.getContext('2d', { willReadFrequently: true });
 
 export function rgbOf(color) {
   _probe.x.clearRect(0, 0, 1, 1);

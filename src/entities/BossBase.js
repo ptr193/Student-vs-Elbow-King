@@ -59,7 +59,22 @@ export class BossBase {
 
   _defeat(now) {
     this.defeated = true;
-    this.sprite?.setTint(0x555555);
+    if (this.sprite) {
+      // 击败动画：剧烈抖动 + 变暗
+      this.scene.tweens.add({
+        targets: this.sprite,
+        angle: { from: -4, to: 4 },
+        yoyo: true,
+        repeat: 4,
+        duration: 75,
+        onComplete: () => {
+          if (!this.sprite) return;
+          this.sprite.setAngle(0);
+          this.sprite.setTint(0x555555);
+          this.sprite.setAlpha(0.88);
+        },
+      });
+    }
     this.scene.onBossDefeated(this.id, this);
   }
 
@@ -81,18 +96,25 @@ export class BossBase {
       this._baseSX = this.sprite.scaleX;
       this._baseSY = this.sprite.scaleY;
     }
-    this.sprite.setPosition(this.x, this.y);
+    // 自动攻击脉冲（周期性蓄力/施法动画）
+    if (!this.defeated && now > (this._nextPulse || 0)) {
+      this._nextPulse = now + 2200 + Math.random() * 900;
+      this._castUntil = now + 420;
+    }
+    const shakeX = now < this.flashUntil ? (Math.random() - 0.5) * 6 : 0;
+    this.sprite.setPosition(this.x + shakeX, this.y);
     this.sprite.setDepth(70 + this.y * 0.01);
     // 呼吸缩放 + 受击 / 施法放大反馈
     const breathe = 1 + Math.sin(now / 480) * 0.018;
-    const cast = now < this._castUntil ? 1.08 : 1;
-    const k = (now < this.flashUntil ? 1.07 : 1) * breathe * cast;
+    const castK = now < this._castUntil ? 1.08 : 1;
+    const k = (now < this.flashUntil ? 1.07 : 1) * breathe * castK;
     this.sprite.setScale(this._baseSX * k, this._baseSY * k);
     if (now < this.flashUntil) this.sprite.setTint(0xffffff);
     else if (!this.defeated) this.sprite.clearTint();
   }
 
   destroy() {
+    this.scene?.tweens?.killTweensOf(this.sprite);
     this.sprite?.destroy();
     this.sprite = null;
   }

@@ -88,7 +88,7 @@ function drawGun(p, gx, gy, recoil, flash) {
 // opts: { bob, stride, armSwing, scarf, attack(0..2), flash }
 export function drawHeroFrame(opts = {}) {
   const p = new Px(80, 112);
-  const { bob = 0, stride = 0, armSwing = 0, scarf = 0, attack = 0, flash = 0 } = opts;
+  const { bob = 0, stride = 0, armSwing = 0, scarf = 0, attack = 0, flash = 0, hurt = false } = opts;
   const by = bob; // 身体上下浮动
   p.shadow(40, 106, 23, 5, 0.42);
 
@@ -146,25 +146,41 @@ export function drawHeroFrame(opts = {}) {
   p.rect(33, 41 + hy, 14, 2, SKIN[2]);
   // 眼睛
   const eyeY = 29 + hy;
-  p.rect(33, eyeY, 5, 4, '#ffffff');
-  p.rect(45, eyeY, 5, 4, '#ffffff');
-  p.rect(35, eyeY, 3, 4, '#221a14');
-  p.rect(47, eyeY, 3, 4, '#221a14');
-  p.px(35, eyeY, '#ffffff');
-  p.px(47, eyeY, '#ffffff');
-  p.rect(33, eyeY + 4, 5, 1, SKIN[3]);
-  p.rect(45, eyeY + 4, 5, 1, SKIN[3]);
-  // 眉毛（坚定）
-  p.line(32, eyeY - 2, 38, eyeY - 3, HAIR[1], 2);
-  p.line(44, eyeY - 3, 50, eyeY - 2, HAIR[1], 2);
-  // 鼻子与嘴
-  p.px(41, eyeY + 5, SKIN[3]);
-  p.rect(37, eyeY + 9, 7, 1, '#7a4a3a');
-  p.px(36, eyeY + 8, '#7a4a3a');
-  p.px(44, eyeY + 8, '#7a4a3a');
-  // 腮红
-  p.rect(31, eyeY + 6, 3, 1, 'rgba(224,120,100,0.35)');
-  p.rect(48, eyeY + 6, 3, 1, 'rgba(224,120,100,0.35)');
+  if (hurt) {
+    // 受击：紧闭双眼 + 咬牙
+    p.line(33, eyeY + 1, 37, eyeY + 3, '#221a14', 2);
+    p.line(37, eyeY + 1, 33, eyeY + 3, '#221a14', 2);
+    p.line(45, eyeY + 1, 49, eyeY + 3, '#221a14', 2);
+    p.line(49, eyeY + 1, 45, eyeY + 3, '#221a14', 2);
+    p.line(33, eyeY - 2, 38, eyeY - 1, HAIR[1], 2);
+    p.line(44, eyeY - 1, 49, eyeY - 2, HAIR[1], 2);
+    p.rect(37, eyeY + 8, 8, 3, '#7a2a2a');
+    p.rect(38, eyeY + 8, 6, 1, '#ffffff');
+    p.px(41, eyeY + 5, SKIN[3]);
+    // 汗滴
+    p.rect(53, eyeY - 4, 2, 4, '#a5d8ff');
+    p.px(53, eyeY - 5, '#d0ebff');
+  } else {
+    p.rect(33, eyeY, 5, 4, '#ffffff');
+    p.rect(45, eyeY, 5, 4, '#ffffff');
+    p.rect(35, eyeY, 3, 4, '#221a14');
+    p.rect(47, eyeY, 3, 4, '#221a14');
+    p.px(35, eyeY, '#ffffff');
+    p.px(47, eyeY, '#ffffff');
+    p.rect(33, eyeY + 4, 5, 1, SKIN[3]);
+    p.rect(45, eyeY + 4, 5, 1, SKIN[3]);
+    // 眉毛（坚定）
+    p.line(32, eyeY - 2, 38, eyeY - 3, HAIR[1], 2);
+    p.line(44, eyeY - 3, 50, eyeY - 2, HAIR[1], 2);
+    // 鼻子与嘴
+    p.px(41, eyeY + 5, SKIN[3]);
+    p.rect(37, eyeY + 9, 7, 1, '#7a4a3a');
+    p.px(36, eyeY + 8, '#7a4a3a');
+    p.px(44, eyeY + 8, '#7a4a3a');
+    // 腮红
+    p.rect(31, eyeY + 6, 3, 1, 'rgba(224,120,100,0.35)');
+    p.rect(48, eyeY + 6, 3, 1, 'rgba(224,120,100,0.35)');
+  }
 
   // ---- 头发（凌乱短发）----
   p.ellTone(40, 19 + hy, 16, 11, HAIR);
@@ -237,6 +253,8 @@ export function drawHeroFrames() {
   frames.player_attack_0 = drawHeroFrame({ bob: 0, attack: 1, scarf: 0.6, flash: 0.2 });
   frames.player_attack_1 = drawHeroFrame({ bob: 0, attack: 1, scarf: 0.8, flash: 1 });
   frames.player_attack_2 = drawHeroFrame({ bob: 0, attack: 2, scarf: 1.0, flash: 0 });
+  // 受击帧
+  frames.player_hurt = drawHeroFrame({ bob: 1, scarf: 2.6, hurt: true });
   // 兼容旧键
   frames.player = frames.player_idle_0;
   frames.player_0 = frames.player_idle_0;

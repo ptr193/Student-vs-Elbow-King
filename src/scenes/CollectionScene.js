@@ -3,6 +3,7 @@ import { W, H } from '../core/constants.js';
 import { addButton, textStyle } from '../core/ui.js';
 import items from '../config/items.json';
 import skills from '../config/skills.json';
+import { loadMeta } from '../core/save.js';
 
 export class CollectionScene extends Phaser.Scene {
   constructor() { super('Collection'); }
@@ -10,6 +11,17 @@ export class CollectionScene extends Phaser.Scene {
   create() {
     this.add.rectangle(W / 2, H / 2, W, H, 0x0a0c14);
     this.add.text(W / 2, 48, '收 藏', textStyle(40, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+
+    // 本地记录
+    const meta = loadMeta();
+    const codexTotal = 8 + 7 + 5;
+    const got = Object.keys(meta.codex.enemies || {}).length
+      + Object.keys(meta.codex.bosses || {}).length
+      + Object.keys(meta.codex.npcs || {}).length;
+    const best = meta.bestTimeMs
+      ? `${String(Math.floor(meta.bestTimeMs / 60000)).padStart(2, '0')}:${String(Math.floor(meta.bestTimeMs / 1000) % 60).padStart(2, '0')}`
+      : '—';
+    this.add.text(W / 2, 88, `图鉴完成度 ${got}/${codexTotal}　·　诗句收藏 ${meta.totalPoems || 0} 首　·　最佳通关 ${best}　·　通关 ${meta.clearedRuns || 0} 次`, textStyle(15, '#adb5bd')).setOrigin(0.5);
 
     // 道具
     this.add.text(90, 110, '道具', textStyle(22, '#74c0fc', { fontStyle: 'bold' }));
@@ -44,6 +56,6 @@ export class CollectionScene extends Phaser.Scene {
       this.add.text(220 + i * 250, 640, `${b.name}：${b.desc}`, textStyle(13, '#adb5bd'));
     });
 
-    addButton(this, 100, H - 46, 140, 44, '返回', () => this.scene.start('Menu'), { fontSize: 18 });
+    addButton(this, 92, 48, 130, 42, '返回', () => this.scene.start('Menu'), { fontSize: 18 });
   }
 }

@@ -12,7 +12,6 @@ export class NpcManager {
 
   clear() {
     if (this.active) {
-      this.active.vx?.remove(false);
       this.active.sprite?.destroy();
       this.active.label?.destroy();
       this.active = null;
@@ -40,7 +39,7 @@ export class NpcManager {
       fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
       fontSize: '15px', color: def.color, fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(56);
-    this.active = { def, x, y, vx: null, sprite, label, interacted: false };
+    this.active = { def, x, y, sprite, label, interacted: false };
     return this.active;
   }
 

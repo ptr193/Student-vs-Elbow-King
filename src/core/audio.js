@@ -151,6 +151,7 @@ class Synth {
       bossP2: { notes: [87, 116, 146, 116], type: 'sawtooth', tempo: 180 },
       victory: { notes: [261, 329, 392, 523], type: 'sine', tempo: 420 },
       defeat: { notes: [196, 174, 146, 110], type: 'sine', tempo: 460 },
+      ending: { notes: [130.8, 164.8, 196, 164.8, 146.8, 174.6, 220, 174.6], type: 'sine', tempo: 760 },
     };
     const p = patterns[type] || patterns.menu;
     let i = 0;

@@ -20,6 +20,9 @@ export function defaultMeta() {
     seen: { items: [], skills: [], bullets: [] },
     cleared: false,
     bestRooms: 0,
+    bestTimeMs: null,      // 最佳通关时间
+    totalPoems: 0,         // 累计背诵诗句
+    clearedRuns: 0,        // 通关次数
   };
 }
 

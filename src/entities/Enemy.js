@@ -39,6 +39,16 @@ export class Enemy {
       .setDepth(60 + y * 0.01);
     this._baseSX = this.sprite.scaleX;
     this._baseSY = this.sprite.scaleY;
+    this._flip = false;
+    this._turnUntil = 0;
+    this._hitUntil = 0;
+    this._dying = false;
+    // 出场弹出动画
+    this.sprite.setScale(this._baseSX * 0.4, this._baseSY * 0.4);
+    scene.tweens.add({
+      targets: this.sprite, scaleX: this._baseSX, scaleY: this._baseSY,
+      duration: 200, ease: 'Back.easeOut',
+    });
     // 血条（精英怪显示）
     if (this.kind === 'elite') {
       this.hpBarBg = scene.add.rectangle(x, y - this.radius - 12, 48, 6, 0x000000, 0.6).setDepth(70);
@@ -194,16 +204,31 @@ export class Enemy {
       this._baseSX = this.sprite.scaleX;
       this._baseSY = this.sprite.scaleY;
     }
-    this.sprite.setPosition(this.x, this.y);
-    this.sprite.setDepth(60 + this.y * 0.01);
+    // 转向动画：朝向玩家时翻转 + 挤压过渡
+    const wantFlip = nx < -0.05;
+    if (wantFlip !== this._flip) {
+      this._flip = wantFlip;
+      this._turnUntil = now + 100;
+    }
+    this.sprite.setFlipX(this._flip);
+    let sx = this._baseSX, sy = this._baseSY;
+    if (now < this._turnUntil) {
+      const k = 1 - (this._turnUntil - now) / 100;
+      sx *= 1 - 0.45 * Math.sin(k * Math.PI);
+    }
     if (now < this.flashUntil) {
       this.sprite.setTint(0xffffff);
-      this.sprite.setScale(this._baseSX * 1.12, this._baseSY * 1.12);
+      sx *= 1.12; sy *= 1.12;
     } else {
       this.sprite.clearTint();
-      this.sprite.setScale(this._baseSX, this._baseSY);
     }
-    this.sprite.y = this.y + Math.sin(now / 320 + this.wobble) * 2;
+    // 受击抖动
+    const wob = now < this._hitUntil ? Math.sin(now / 12) * 0.16 : 0;
+    this.sprite.setRotation(wob);
+    this.sprite.setScale(sx, sy);
+    const shakeX = now < this._hitUntil ? (Math.random() - 0.5) * 5 : 0;
+    this.sprite.setPosition(this.x + shakeX, this.y + Math.sin(now / 320 + this.wobble) * 2);
+    this.sprite.setDepth(60 + this.y * 0.01);
 
     if (this.hpBar) {
       this.hpBarBg.setPosition(this.x, this.y - this.radius - 12);
@@ -216,6 +241,7 @@ export class Enemy {
     if (this.dead) return;
     this.hp -= dmg;
     this.flashUntil = now + 100;
+    this._hitUntil = now + 130;
     // 击退
     if (kx || ky) {
       const len = Math.hypot(kx, ky) || 1;
@@ -239,7 +265,28 @@ export class Enemy {
     }
   }
 
+  // 死亡动画：闪白放大旋转淡出
+  playDeath() {
+    if (this._dying) return;
+    this._dying = true;
+    this.hpBar?.destroy(); this.hpBar = null;
+    this.hpBarBg?.destroy(); this.hpBarBg = null;
+    if (!this.sprite) return;
+    this.sprite.clearTint();
+    this.scene.tweens.add({
+      targets: this.sprite,
+      scaleX: this._baseSX * 1.35,
+      scaleY: this._baseSY * 1.35,
+      angle: this._flip ? -30 : 30,
+      alpha: 0,
+      duration: 200,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.destroy(),
+    });
+  }
+
   destroy(withBurst = false) {
+    this.scene?.tweens?.killTweensOf(this.sprite);
     this.sprite?.destroy();
     this.sprite = null;
     this.hpBar?.destroy();

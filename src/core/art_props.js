@@ -274,6 +274,36 @@ function drawChestHi() {
   return p.c;
 }
 
+// 宝箱开启帧（盖子掀开 + 金光）
+function drawChestOpenHi() {
+  const p = new Px(36, 32);
+  p.shadow(18, 29, 14, 3, 0.4);
+  // 箱体
+  p.roundRect(5, 14, 26, 14, 2, '#2e1c0c');
+  p.roundRect(6, 15, 24, 12, 2, '#8b5a2b');
+  p.rect(7, 16, 22, 3, '#b87a3f');
+  p.rect(7, 23, 22, 4, '#5c3a1a');
+  for (let x = 9; x < 28; x += 6) p.line(x, 17, x, 26, '#6e4520', 1);
+  // 箱内金光
+  p.rect(8, 12, 20, 5, '#ffd43b');
+  p.rect(10, 12, 16, 3, '#fff3bf');
+  p.rect(14, 11, 8, 3, '#ffffff');
+  // 掀起的盖子（向后翻）
+  p.poly([[4, 10], [32, 10], [28, 2], [8, 2]], '#2e1c0c');
+  p.poly([[5, 9], [31, 9], [27, 3], [9, 3]], '#a06a34');
+  p.rect(8, 4, 20, 2, '#c98a4b');
+  p.rect(15, 3, 6, 7, '#b8860b');
+  p.rect(16, 3, 4, 7, '#ffd43b');
+  // 锁
+  p.rect(16, 16, 4, 5, '#b8860b');
+  p.rect(17, 17, 2, 3, '#fff3bf');
+  // 金边铆钉
+  p.px(7, 10, '#ffd43b'); p.px(28, 10, '#ffd43b');
+  p.px(7, 25, '#ffd43b'); p.px(28, 25, '#ffd43b');
+  p.outline(OUT);
+  return p.c;
+}
+
 // ================= 门（40x96） =================
 function drawDoorHi(open) {
   const p = new Px(40, 96);
@@ -337,6 +367,7 @@ export function drawPropTextures() {
   out.fx_hit = drawHitHi();
   out.fx_shard = drawShardHi();
   out.chest = drawChestHi();
+  out.chest_open = drawChestOpenHi();
   out.door_open = drawDoorHi(true);
   out.door_closed = drawDoorHi(false);
   return out;

@@ -1,5 +1,6 @@
 // 输入：键盘 + 鼠标 + 移动端双摇杆（支持多点触控：左手移动 + 右手瞄准射击同时进行）
 import Phaser from 'phaser';
+import { loadSettings } from './save.js';
 
 const STICK_RADIUS = 64;
 const DEAD_ZONE = 8;
@@ -22,6 +23,7 @@ export class InputController {
     this._moveCenter = { x: 0, y: 0 };
     this._aimCenter = { x: 0, y: 0 };
     this._touchMode = false;
+    this.joyScale = loadSettings().joystickSize || 1;
 
     // 摇杆视觉
     this.joyMove = { base: null, knob: null };
@@ -125,12 +127,13 @@ export class InputController {
     let dx = px - center.x;
     let dy = py - center.y;
     const len = Math.hypot(dx, dy);
-    if (len > STICK_RADIUS) {
-      dx = dx / len * STICK_RADIUS;
-      dy = dy / len * STICK_RADIUS;
+    const R = STICK_RADIUS * this.joyScale;
+    if (len > R) {
+      dx = dx / len * R;
+      dy = dy / len * R;
     }
-    const nx = dx / STICK_RADIUS;
-    const ny = dy / STICK_RADIUS;
+    const nx = dx / R;
+    const ny = dy / R;
     if (kind === 'move') {
       if (len < DEAD_ZONE) { this.moveX = 0; this.moveY = 0; }
       else { this.moveX = nx; this.moveY = ny; }
@@ -145,8 +148,8 @@ export class InputController {
   _showJoystick(kind, x, y) {
     const joy = kind === 'move' ? this.joyMove : this.joyAim;
     if (!joy.base) {
-      joy.base = this.scene.add.image(x, y, 'joy_base').setDisplaySize(140, 140).setDepth(80).setAlpha(0.75);
-      joy.knob = this.scene.add.image(x, y, 'joy_knob').setDisplaySize(56, 56).setDepth(81).setAlpha(0.9);
+      joy.base = this.scene.add.image(x, y, 'joy_base').setDisplaySize(140 * this.joyScale, 140 * this.joyScale).setDepth(80).setAlpha(0.75);
+      joy.knob = this.scene.add.image(x, y, 'joy_knob').setDisplaySize(56 * this.joyScale, 56 * this.joyScale).setDepth(81).setAlpha(0.9);
     } else {
       joy.base.setPosition(x, y).setVisible(true);
       joy.knob.setPosition(x, y).setVisible(true);

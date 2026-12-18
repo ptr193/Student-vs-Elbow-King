@@ -31,6 +31,8 @@ export class Bullet {
     this.size = opts.size || 24;
     this.rotateToDir = !!opts.rotateToDir;
     this.dead = false;
+    this._trailAt = 0;
+    this._tint = GLOW_TINT[this.texture] ?? 0xffffff;
 
     const src = scene.textures.get(this.texture).getSourceImage();
     const sc = this.size / 24;
@@ -57,6 +59,20 @@ export class Bullet {
     // 弹体轻微脉动
     const p = 0.92 + 0.08 * Math.sin(now / 60 + this.born);
     this.glow.setAlpha(0.3 * p);
+    // 弹幕拖尾残影
+    if (now - this._trailAt > 55) {
+      this._trailAt = now;
+      const tr = this.scene.add.image(this.x, this.y, 'p_soft')
+        .setDisplaySize(this.glow.displayWidth * 0.8, this.glow.displayHeight * 0.8)
+        .setTint(this._tint)
+        .setAlpha(0.42)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(58);
+      this.scene.tweens.add({
+        targets: tr, alpha: 0, scale: 0.3, duration: 170,
+        onComplete: () => tr.destroy(),
+      });
+    }
     if (now - this.born > this.life) this.dead = true;
     if (this.x < -40 || this.x > 1320 || this.y < -40 || this.y > 760) this.dead = true;
   }

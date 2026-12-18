@@ -1,6 +1,6 @@
 import { PLAYER_SPEED, PLAY } from '../core/constants.js';
 
-// 玩家：高精度像素画多帧动画（待机 / 行走 / 攻击）
+// 玩家：高精度像素画多帧动画（待机 / 行走 / 攻击 / 转向 / 受击 / 死亡）
 export class Player {
   constructor(scene, x, y) {
     this.scene = scene;
@@ -28,10 +28,14 @@ export class Player {
     this._tex = 'player_idle_0';
     this._attackUntil = 0;
     this._attackDur = 170;
+    this._turnUntil = 0;
+    this._dead = false;
 
     this.sprite = scene.add.image(x, y, this._tex)
       .setDisplaySize(80, 112)
       .setDepth(100);
+    this._baseSX = this.sprite.scaleX;
+    this._baseSY = this.sprite.scaleY;
     // 护盾光圈
     this.shieldSprite = scene.add.image(x, y, 'p_soft')
       .setDisplaySize(96, 96)
@@ -41,6 +45,7 @@ export class Player {
   }
 
   update(dt, move, now) {
+    if (this._dead) return;
     const stunned = now < this.stunUntil;
     let speed = PLAYER_SPEED * this.moveSpeedMult;
     if (now < this.slowUntil) speed *= 0.5;
@@ -54,7 +59,7 @@ export class Player {
     this.x = Math.max(PLAY.x + pad, Math.min(PLAY.x + PLAY.w - pad, this.x));
     this.y = Math.max(PLAY.y + pad, Math.min(PLAY.y + PLAY.h - pad, this.y));
 
-    if (Math.abs(move.x) > 0.1) this.facingX = move.x > 0 ? 1 : -1;
+    if (Math.abs(move.x) > 0.1) this._setFacingSign(move.x > 0 ? 1 : -1, now);
     if (Math.abs(move.x) > 0.1 || Math.abs(move.y) > 0.1) {
       const len = Math.hypot(move.x, move.y) || 1;
       this.facingDir = { x: move.x / len, y: move.y / len };
@@ -63,8 +68,15 @@ export class Player {
     this._moveY = move.y;
   }
 
+  _setFacingSign(sign, now = performance.now()) {
+    if (sign !== this.facingX) {
+      this.facingX = sign;
+      this._turnUntil = now + 110; // 转向动画
+    }
+  }
+
   setFacing(x, y = 0) {
-    if (Math.abs(x) > 0.01) this.facingX = x > 0 ? 1 : -1;
+    if (Math.abs(x) > 0.01) this._setFacingSign(x > 0 ? 1 : -1);
     const len = Math.hypot(x, y);
     if (len > 0.01) this.facingDir = { x: x / len, y: y / len };
   }
@@ -102,14 +114,36 @@ export class Player {
     this.hp = Math.min(this.maxHp, this.hp + n);
   }
 
+  // 死亡动画：倒地淡出
+  playDeath(now = performance.now()) {
+    this._dead = true;
+    if (!this.sprite) return;
+    this.sprite.clearTint();
+    this.sprite.setAlpha(1);
+    this.sprite.setTexture('player_hurt');
+    this._tex = 'player_hurt';
+    this.shieldSprite.setAlpha(0);
+    this.scene.tweens.add({
+      targets: this.sprite,
+      angle: this.facingX > 0 ? 78 : -78,
+      y: this.y + 14,
+      alpha: 0.15,
+      duration: 620,
+      ease: 'Cubic.easeIn',
+    });
+  }
+
   syncSprite(now) {
+    if (this._dead || !this.sprite) return;
     const moving = Math.abs(this._moveX || 0) > 0.1 || Math.abs(this._moveY || 0) > 0.1;
     const invincible = now < this.invincibleUntil;
     const flashing = now < this.flashUntil;
 
     // 帧动画状态机
     let key;
-    if (now < this._attackUntil) {
+    if (flashing) {
+      key = 'player_hurt';
+    } else if (now < this._attackUntil) {
       const k = 1 - (this._attackUntil - now) / this._attackDur;
       key = k < 0.35 ? 'player_attack_0' : k < 0.68 ? 'player_attack_1' : 'player_attack_2';
     } else if (moving) {
@@ -122,7 +156,17 @@ export class Player {
       this.sprite.setTexture(key);
     }
 
-    this.sprite.setPosition(this.x, this.y);
+    // 转向挤压动画
+    let sx = this._baseSX;
+    if (now < this._turnUntil) {
+      const k = 1 - (this._turnUntil - now) / 110;
+      sx *= 1 - 0.42 * Math.sin(k * Math.PI);
+    }
+    this.sprite.setScale(sx, this._baseSY);
+
+    // 受击抖动
+    const shakeX = flashing ? (Math.random() - 0.5) * 5 : 0;
+    this.sprite.setPosition(this.x + shakeX, this.y);
     this.sprite.setFlipX(this.facingX < 0);
     this.sprite.setDepth(100 + this.y * 0.01);
     if (flashing) {
@@ -145,6 +189,7 @@ export class Player {
   }
 
   destroy() {
+    this.scene?.tweens?.killTweensOf(this.sprite);
     this.sprite?.destroy();
     this.shieldSprite.destroy();
   }
