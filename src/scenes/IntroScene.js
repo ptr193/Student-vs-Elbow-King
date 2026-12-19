@@ -10,6 +10,25 @@ export class IntroScene extends Phaser.Scene {
     this.index = 0;
     this.paragraphs = narrative.paragraphs;
     this.add.rectangle(W / 2, H / 2, W, H, 0x05060c);
+    this.openingVideo = null;
+    // 静态 CG 垫底（视频无法解码时依然有画面）
+    if (this.textures.exists('art_intro')) {
+      this.add.image(W / 2, H / 2, 'art_intro').setDisplaySize(W, H).setAlpha(0.5).setDepth(-2);
+    }
+    // 开场动画（Seedance 生成的像素风视频）：叠加在静态 CG 之上播放
+    if (this.cache.video.exists('video_opening')) {
+      try {
+        const v = this.add.video(W / 2, H / 2, 'video_opening').setDepth(-2);
+        v.setMute(true);
+        v.setLoop(true);
+        const vw = v.width || 1280, vh = v.height || 720;
+        v.setScale(W / vw, H / vh);
+        v.play();
+        this.openingVideo = v;
+        this.events.once('shutdown', () => { try { v.stop(); } catch (e) {} });
+      } catch (e) { this.openingVideo = null; }
+    }
+    this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.45).setDepth(-1);
 
     this.title = this.add.text(W / 2, 120, narrative.title, textStyle(34, '#ffd43b', { fontStyle: 'bold' }))
       .setOrigin(0.5).setShadow(0, 0, '#ff006e', 14, true, true);

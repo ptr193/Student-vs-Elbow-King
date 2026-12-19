@@ -20,6 +20,10 @@ export class GameCompleteScene extends Phaser.Scene {
     this.audio?.stopBgm();
 
     this.add.rectangle(W / 2, H / 2, W, H, 0x000000);
+    if (this.textures.exists('art_ending')) {
+      this.add.image(W / 2, H / 2, 'art_ending').setDisplaySize(W, H).setAlpha(0.5);
+      this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.42);
+    }
     // 一束阳光
     const sun = this.add.graphics();
     sun.fillStyle(0xffe8a0, 0.10);
@@ -60,6 +64,10 @@ export class GameCompleteScene extends Phaser.Scene {
     this.stage = 'ending';
     this.children.removeAll(true);
     this.add.rectangle(W / 2, H / 2, W, H, 0x000000);
+    if (this.textures.exists('art_ending')) {
+      this.add.image(W / 2, H / 2, 'art_ending').setDisplaySize(W, H).setAlpha(0.42);
+      this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.46);
+    }
     this.add.text(W / 2, H / 2 - 70, cycleStory.complete.ending_title || '游 戏 完 结', textStyle(64, '#ffd43b', { fontStyle: 'bold' }))
       .setOrigin(0.5).setShadow(0, 0, '#ff006e', 22, true, true);
     const meta = loadMeta();
@@ -76,6 +84,10 @@ export class GameCompleteScene extends Phaser.Scene {
     if (this._timer) { clearTimeout(this._timer); this._timer = null; }
     this.children.removeAll(true);
     this.add.rectangle(W / 2, H / 2, W, H, 0x000000);
+    if (this.textures.exists('art_ending')) {
+      this.add.image(W / 2, H / 2, 'art_ending').setDisplaySize(W, H).setAlpha(0.26);
+      this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.58);
+    }
     this.add.text(W / 2, 70, '制 作 组', textStyle(34, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
     const lines = cycleStory.complete.credits || [];
     this.add.text(W / 2, 140, lines.join('\n'), textStyle(18, '#dee2e6', { align: 'center', lineSpacing: 8 })).setOrigin(0.5, 0);

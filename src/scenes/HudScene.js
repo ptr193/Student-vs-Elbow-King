@@ -70,10 +70,13 @@ export class HudScene extends Phaser.Scene {
     // 对话
     this.dialogueBox = this.add.container(0, 0).setDepth(30).setVisible(false);
     const dlgBg = this.add.image(W / 2, H - 100, 'hud_panel').setDisplaySize(820, 150);
-    this.dlgName = this.add.text(W / 2 - 380, H - 164, '', textStyle(18, '#ffd43b', { fontStyle: 'bold' }));
-    this.dlgText = this.add.text(W / 2 - 380, H - 136, '', textStyle(20, '#f8f9fa', { wordWrap: { width: 760 } }));
+    this.dlgName = this.add.text(W / 2 - 356, H - 164, '', textStyle(18, '#ffd43b', { fontStyle: 'bold' }));
+    this.dlgText = this.add.text(W / 2 - 356, H - 136, '', textStyle(20, '#f8f9fa', { wordWrap: { width: 730 } }));
     const dlgHint = this.add.text(W / 2 + 380, H - 40, '点击继续', textStyle(14, '#868e96')).setOrigin(1, 0.5);
-    this.dialogueBox.add([dlgBg, this.dlgName, this.dlgText, dlgHint]);
+    // 对话立绘（高清像素画头像）
+    this.dlgFrame = this.add.rectangle(W / 2 - 452, H - 100, 136, 136, 0x0a0c14, 0.96).setStrokeStyle(3, 0xffd43b).setVisible(false);
+    this.dlgPortrait = this.add.image(W / 2 - 452, H - 100, 'art_hero').setDisplaySize(124, 124).setVisible(false);
+    this.dialogueBox.add([dlgBg, this.dlgFrame, this.dlgPortrait, this.dlgName, this.dlgText, dlgHint]);
 
     // 噪音/受击遮罩
     this.noiseOverlay = this.add.rectangle(W / 2, H / 2, W, H, 0x8866cc, 0).setDepth(25);
@@ -178,6 +181,19 @@ export class HudScene extends Phaser.Scene {
       this.dialogueBox.setVisible(true);
       this.dlgName.setText(g.dialogue.name).setColor(g.dialogue.color || '#ffd43b');
       this.dlgText.setText(g.dialogue.text);
+      // 对话立绘映射
+      const dn = g.dialogue.name;
+      let pKey = null;
+      if (dn === '肘击王') pKey = 'art_zjw';
+      else if (['起义军', '出发', '内心', '回忆', '虚影'].includes(dn)) pKey = 'art_hero';
+      if (pKey && this.textures.exists(pKey)) {
+        this.dlgFrame.setVisible(true);
+        this.dlgPortrait.setVisible(true).setTexture(pKey).clearTint();
+        if (dn === '虚影') this.dlgPortrait.setTint(0x74c0fc);
+      } else {
+        this.dlgFrame.setVisible(false);
+        this.dlgPortrait.setVisible(false);
+      }
     } else {
       this.dialogueBox.setVisible(false);
     }

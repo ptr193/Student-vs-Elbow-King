@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { generateAllTextures } from '../core/textures.js';
 import { W, H } from '../core/constants.js';
 import { textStyle } from '../core/ui.js';
+import { ART_IMAGES, VIDEO_ASSETS } from '../core/artAssets.js';
 
 // Kenney CC0 素材（UI 套件 / 图标 / 界面音效）
 import btnYellow from '../assets/kenney/ui/btn_yellow.png';
@@ -57,6 +58,14 @@ export class BootScene extends Phaser.Scene {
     // 加载 Kenney CC0 素材
     Object.entries(KENNEY_IMAGES).forEach(([key, url]) => {
       this.load.image(key, url);
+    });
+    // 加载高清像素画立绘 / CG（AI 生成）
+    Object.entries(ART_IMAGES).forEach(([key, url]) => {
+      this.load.image(key, url);
+    });
+    // 加载开场动画视频
+    Object.entries(VIDEO_ASSETS).forEach(([key, url]) => {
+      this.load.video(key, url);
     });
   }
 

@@ -26,7 +26,8 @@ export class AboutScene extends Phaser.Scene {
       '      黑暗层 / 挑战层 / 宝箱层 / 分岔路 · 死亡传承 · 三败结局',
       '      八周目剧情：虚影引路 · 同学追击 · 未来妻子 · 一生分水岭 · 回忆重放 · 完结',
       '',
-      '素材：Kenney (CC0) UI 套件 / 图标 / 界面音效；角色、场景、音效与音乐均为程序化生成。',
+      '素材：Kenney (CC0) UI 套件 / 图标 / 界面音效；主视觉、过场 CG 与 10 位 BOSS 高清立绘由 AI 生成；',
+      '      开场动画由 AI 生成（Seedance）；游戏内像素角色与场景为程序化绘制；7 首 OGG 背景音乐为离线合成；音效为程序化生成。',
     ];
     this.add.text(150, 120, lines.join('\n'), textStyle(16, '#dee2e6', { lineSpacing: 7 })).setOrigin(0, 0);
 

@@ -55,6 +55,8 @@ export class CodexScene extends Phaser.Scene {
       this.filterBtns.push(btn);
     });
 
+    this.artHint = this.add.text(1040, 130, '点击 BOSS 卡片查看高清立绘', textStyle(13, '#868e96')).setOrigin(0.5);
+    this.artModal = null;
     this.content = this.add.container(0, 0).setDepth(5);
     this._render(meta);
 
@@ -64,6 +66,8 @@ export class CodexScene extends Phaser.Scene {
   _render(meta) {
     this.content.removeAll(true);
     this.filterBtns.forEach(b => { b.img?.setVisible?.(this.tab === 'enemies'); b.txt?.setVisible?.(this.tab === 'enemies'); });
+    this.artHint?.setVisible(this.tab === 'enemies');
+    if (this.artModal) { this.artModal.destroy(true); this.artModal = null; }
     if (this.tab === 'enemies') this._renderEnemies(meta);
     else if (this.tab === 'items') this._renderItems(meta);
     else this._renderNpcs(meta);
@@ -123,7 +127,36 @@ export class CodexScene extends Phaser.Scene {
           .setTint(e.unlocked ? 0x69db7c : 0x5c6370);
         this.content.add(icon);
       }
+      // BOSS 高清立绘缩略图 + 点击查看大图
+      const artKey = e.isBoss ? 'art_boss_' + e.id : null;
+      if (e.isBoss && this.textures.exists(artKey)) {
+        const thumb = this.add.image(x - 84, y - 2, artKey).setDisplaySize(48, 48).setAlpha(e.unlocked ? 0.95 : 0.35);
+        this.content.add(thumb);
+        if (e.unlocked) {
+          box.setInteractive({ useHandCursor: true });
+          box.on('pointerdown', () => this._showBossArt(e, artKey));
+          const badge = this.add.text(x - 84, y + 30, '立绘', textStyle(9, '#74c0fc')).setOrigin(0.5);
+          this.content.add(badge);
+        }
+      }
     });
+  }
+
+  // 高清 BOSS 立绘弹窗
+  _showBossArt(e, artKey) {
+    if (this.artModal) { this.artModal.destroy(true); this.artModal = null; }
+    const group = this.add.container(0, 0).setDepth(90);
+    const overlay = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.82).setInteractive({ useHandCursor: true });
+    const panel = this.add.image(W / 2, H / 2, 'ui_panel').setDisplaySize(640, 660);
+    const art = this.add.image(W / 2, H / 2 - 6, artKey).setDisplaySize(424, 424);
+    const frame = this.add.rectangle(W / 2, H / 2 - 6, 432, 432).setStrokeStyle(3, 0xffd43b);
+    const name = this.add.text(W / 2, 84, e.name, textStyle(28, e.color || '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+    const desc = this.add.text(W / 2, H / 2 + 240, e.desc, textStyle(16, '#dee2e6', { align: 'center', wordWrap: { width: 540 } })).setOrigin(0.5);
+    const hint = this.add.text(W / 2, H - 42, '点击任意处关闭', textStyle(14, '#868e96')).setOrigin(0.5);
+    const close = () => { if (this.artModal) { this.artModal.destroy(true); this.artModal = null; } };
+    overlay.on('pointerdown', close);
+    group.add([overlay, panel, art, frame, name, desc, hint]);
+    this.artModal = group;
   }
 
   _renderItems(meta) {

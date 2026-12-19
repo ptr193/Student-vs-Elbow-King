@@ -10,6 +10,25 @@ import errorUrl from '../assets/kenney/sfx/error_001.ogg';
 import openUrl from '../assets/kenney/sfx/open_001.ogg';
 import toggleUrl from '../assets/kenney/sfx/toggle_001.ogg';
 
+// 预渲染 OGG 背景音乐（离线合成 + ffmpeg 编码，播放失败时自动回退到实时合成）
+import bgmMenuUrl from '../assets/audio/bgm_menu.ogg';
+import bgmBattleUrl from '../assets/audio/bgm_battle.ogg';
+import bgmMinibossUrl from '../assets/audio/bgm_miniboss.ogg';
+import bgmBossUrl from '../assets/audio/bgm_boss.ogg';
+import bgmVictoryUrl from '../assets/audio/bgm_victory.ogg';
+import bgmDefeatUrl from '../assets/audio/bgm_defeat.ogg';
+import bgmEndingUrl from '../assets/audio/bgm_ending.ogg';
+
+const BGM_FILES = {
+  menu: bgmMenuUrl,
+  battle: bgmBattleUrl,
+  miniboss: bgmMinibossUrl,
+  boss: bgmBossUrl,
+  victory: bgmVictoryUrl,
+  defeat: bgmDefeatUrl,
+  ending: bgmEndingUrl,
+};
+
 const UI_SOUNDS = {
   click: clickUrl,
   click2: click2Url,
@@ -179,6 +198,16 @@ export class AudioSystem {
     this._last = {};
     this._uiEls = {};
     this._uiVolume = 0.8;
+    this._bgmEls = {};
+    this._bgm = null;
+    this._bgmType = null;
+    this._pendingBgm = null;
+    this._bgmDucked = false;
+  }
+
+  _bgmVolume() {
+    const s = loadSettings();
+    return Math.max(0, Math.min(1, (s.bgmVolume ?? 0.6) * (this._bgmDucked ? 0.5 : 1)));
   }
 
   init() {
@@ -189,13 +218,25 @@ export class AudioSystem {
     this._uiVolume = s.sfxVolume;
   }
 
-  resume() { this.synth.resume(); }
+  resume() {
+    this.synth.resume();
+    // 首次用户手势后补播被浏览器拦截的 BGM
+    if (this._pendingBgm) {
+      const type = this._pendingBgm;
+      this._pendingBgm = null;
+      this.startBgm(type);
+    } else if (this._bgm && this._bgm.paused && this._bgmType) {
+      const p = this._bgm.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+  }
 
   applySettings() {
     const s = loadSettings();
     this.synth.setBgmVolume(s.bgmVolume);
     this.synth.setSfxVolume(s.sfxVolume);
     this._uiVolume = s.sfxVolume;
+    if (this._bgm) this._bgm.volume = this._bgmVolume();
   }
 
   // 播放 Kenney 界面音效（HTMLAudio，独立于 Web Audio 合成器）
@@ -216,10 +257,61 @@ export class AudioSystem {
     } catch (e) {}
   }
 
-  startBgm(type) { this.synth.startBgm(type); }
-  stopBgm() { this.synth.stopBgm(); }
+  // 播放预渲染 OGG 背景音乐；无文件或加载失败时回退到 Web Audio 实时合成
+  startBgm(type) {
+    if (!type) return;
+    if (this._bgmType === type && this._bgm && !this._bgm.paused) return;
+    if (this._bgmType === type && this._bgm && this._bgm.paused && !this._pendingBgm) {
+      this._bgm.volume = this._bgmVolume();
+      const p = this._bgm.play();
+      if (p && p.catch) p.catch(() => { this._pendingBgm = type; });
+      return;
+    }
+    this.stopBgm();
+    this._bgmType = type;
+    const url = BGM_FILES[type];
+    if (!url) {
+      this.synth.startBgm(type);
+      return;
+    }
+    try {
+      let el = this._bgmEls[type];
+      if (!el) {
+        el = new Audio(url);
+        el.loop = true;
+        el.preload = 'auto';
+        el.addEventListener('error', () => {
+          // 文件加载失败：回退到实时合成
+          if (this._bgmType === type) this.synth.startBgm(type);
+        });
+        this._bgmEls[type] = el;
+      }
+      this._bgm = el;
+      el.volume = this._bgmVolume();
+      el.currentTime = 0;
+      const p = el.play();
+      if (p && p.catch) {
+        p.catch(() => { if (this._bgmType === type) this._pendingBgm = type; });
+      }
+    } catch (e) {
+      this.synth.startBgm(type);
+    }
+  }
+
+  stopBgm() {
+    this._bgmType = null;
+    this._pendingBgm = null;
+    if (this._bgm) {
+      try { this._bgm.pause(); this._bgm.currentTime = 0; } catch (e) {}
+    }
+    this._bgm = null;
+    this.synth.stopBgm();
+  }
+
   // 暂停时 BGM 音量降低 50%
   duckBgm(on) {
+    this._bgmDucked = !!on;
+    if (this._bgm) this._bgm.volume = this._bgmVolume();
     const s = loadSettings();
     this.synth.setBgmVolume((s.bgmVolume ?? 0.6) * (on ? 0.5 : 1));
   }

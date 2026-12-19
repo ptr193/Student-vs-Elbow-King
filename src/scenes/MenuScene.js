@@ -21,8 +21,20 @@ export class MenuScene extends Phaser.Scene {
     glow.fillStyle(0x2a1a4a, 0.15);
     glow.fillCircle(W / 2, H * 0.26, 460);
 
-    // 肘击王剪影（压迫感）
-    if (this.textures.exists('boss_zjw2')) {
+    // 高清像素画主视觉 CG（AI 生成立绘背景）
+    const hasArt = this.textures.exists('art_menu_bg');
+    if (hasArt) {
+      const art = this.add.image(W / 2, H / 2, 'art_menu_bg').setDisplaySize(W, H).setDepth(0);
+      this.tweens.add({
+        targets: art, scaleX: art.scaleX * 1.04, scaleY: art.scaleY * 1.04,
+        duration: 16000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+      });
+      this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.30).setDepth(0);
+      this.add.rectangle(W / 2, 96, 760, 140, 0x05060c, 0.35).setDepth(0);
+    }
+
+    // 肘击王剪影（压迫感；无高清主视觉时的程序化替代）
+    if (!hasArt && this.textures.exists('boss_zjw2')) {
       const sil = this.add.image(W * 0.84, H * 0.46, 'boss_zjw2')
         .setDisplaySize(220, 270).setTint(0xff006e).setAlpha(0.10).setDepth(0);
       this.tweens.add({

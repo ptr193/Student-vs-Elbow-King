@@ -11,6 +11,11 @@ export class CycleTransitionScene extends Phaser.Scene {
     this.next = Math.max(2, Math.min(8, data?.next || 2));
     this.done = false;
     this.add.rectangle(W / 2, H / 2, W, H, 0x000000);
+    const artKey = this.next >= 8 ? 'art_ending' : 'art_intro';
+    if (this.textures.exists(artKey)) {
+      this.add.image(W / 2, H / 2, artKey).setDisplaySize(W, H).setAlpha(0.24);
+      this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.35);
+    }
     const info = (cycleStory.transitions && cycleStory.transitions[String(this.next)]) || {
       title: `第 ${this.next} 周目`, quote: '……',
     };

@@ -98,6 +98,10 @@ export class EndingScene extends Phaser.Scene {
     if (this.stage === 'credits' || this.stage === 'whisper' || this.stage === 'stats') return;
     this.stage = 'credits';
     this._clearStage();
+    if (this.textures.exists('art_ending')) {
+      this.add.image(W / 2, H / 2, 'art_ending').setDisplaySize(W, H).setAlpha(0.28);
+      this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.55);
+    }
 
     this.add.text(W / 2, 64, '制作组', textStyle(30, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
     this.add.text(W / 2, 118, crawlData.credits.join('\n'), textStyle(15, '#adb5bd', { align: 'center', lineSpacing: 3 })).setOrigin(0.5, 0);
@@ -140,6 +144,10 @@ export class EndingScene extends Phaser.Scene {
     if (this.stage === 'stats') return;
     this.stage = 'stats';
     this._clearStage();
+    if (this.textures.exists('art_ending')) {
+      this.add.image(W / 2, H / 2, 'art_ending').setDisplaySize(W, H).setAlpha(0.3);
+      this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.58);
+    }
 
     const d = this.data;
     const rules = crawlData.rating_rules || {};
