@@ -61,6 +61,25 @@ const game = new Phaser.Game(config);
 game.registry.set('audio', audio);
 window.game = game;
 
+// 安卓返回键：游戏中暂停 / 暂停中继续 / 其他界面回主菜单
+window.addEventListener('nativeBack', () => {
+  try {
+    const mgr = game.scene;
+    if (mgr.isActive('Pause')) {
+      mgr.getScene('Pause')?._resume?.();
+      return;
+    }
+    const gs = mgr.getScene('Game');
+    if (mgr.isActive('Game') && gs && !gs.gameOver && !gs.won) {
+      gs.pauseGame();
+      return;
+    }
+    if (mgr.isActive('Menu')) return;
+    mgr.getScenes(true).forEach(sc => { try { sc.scene.stop(); } catch (e) {} });
+    mgr.start('Menu');
+  } catch (e) {}
+});
+
 // 沉浸式全屏 / 旋转屏幕后刷新缩放
 const refresh = () => { try { game.scale.refresh(); } catch (e) {} };
 setTimeout(refresh, 300);

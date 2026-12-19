@@ -21,7 +21,13 @@ export class NpcManager {
   // 尝试在当前房间放置一个 NPC
   trySpawn(x, y) {
     if (this.active) return null;
-    const pool = npcs.filter(n => !this.spawned.has(n.id));
+    // 不同周目出现不同的 NPC（剧情周目 2/8 不出现普通 NPC）
+    const cycle = this.scene.cycle || 1;
+    let allow = null;
+    if (cycle === 2 || cycle === 8) allow = [];
+    else if (cycle === 3) allow = ['top_student', 'bystander'];
+    else if (cycle === 4) allow = ['watchman', 'trader'];
+    const pool = npcs.filter(n => !this.spawned.has(n.id) && (!allow || allow.includes(n.id)));
     if (pool.length === 0) return null;
     const def = pool[Math.floor(Math.random() * pool.length)];
     this.spawned.add(def.id);
@@ -60,9 +66,11 @@ export class NpcManager {
     const def = npc.def;
     this.encountered.add(def.id);
 
-    // 图鉴解锁
+    // 图鉴解锁 + 同伴永久增益（跨周目累积）
     const meta = loadMeta();
     meta.codex.npcs[def.id] = (meta.codex.npcs[def.id] || 0) + 1;
+    if (!meta.companionBuffs) meta.companionBuffs = {};
+    meta.companionBuffs[def.id] = (meta.companionBuffs[def.id] || 0) + 1;
     saveMeta(meta);
 
     const alreadyMet = this._seenBefore(def.id);

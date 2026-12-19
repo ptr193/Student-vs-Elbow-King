@@ -21,6 +21,20 @@ export class MenuScene extends Phaser.Scene {
     glow.fillStyle(0x2a1a4a, 0.15);
     glow.fillCircle(W / 2, H * 0.26, 460);
 
+    // 肘击王剪影（压迫感）
+    if (this.textures.exists('boss_zjw2')) {
+      const sil = this.add.image(W * 0.84, H * 0.46, 'boss_zjw2')
+        .setDisplaySize(220, 270).setTint(0xff006e).setAlpha(0.10).setDepth(0);
+      this.tweens.add({
+        targets: sil, y: H * 0.46 - 10, alpha: 0.16, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+      });
+      const sil2 = this.add.image(W * 0.15, H * 0.48, 'boss_zjw1')
+        .setDisplaySize(170, 210).setTint(0x9c36b5).setAlpha(0.07).setDepth(0);
+      this.tweens.add({
+        targets: sil2, y: H * 0.48 + 8, duration: 3200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+      });
+    }
+
     // 上升粒子
     for (let i = 0; i < 26; i++) {
       const p = this.add.image(Math.random() * W, Math.random() * H, 'p_spark')

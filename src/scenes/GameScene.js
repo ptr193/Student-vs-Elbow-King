@@ -23,6 +23,7 @@ import { loadMeta, saveMeta, rollNextRebel, loadSettings } from '../core/save.js
 import departureLines from '../data/departure_lines.json';
 import cycleStory from '../data/cycle_story.json';
 import itemsCfg from '../config/items.json';
+import skillsCfg from '../config/skills.json';
 
 const BOSS_CLASSES = {
   reader: BossReader,
@@ -98,14 +99,18 @@ export class GameScene extends Phaser.Scene {
       this.player.hp = 4;
     }
 
-    // 应用被动技能
-    this._applySkill(this.run.passiveSkill);
+    // 应用全部被动技能（首抽 + 小 BOSS 三选一获得的技能）
+    this._appliedSkills = new Set();
+    this.run.skills.forEach(sk => this._applySkill(sk));
 
     // 应用血条封锁（在技能加成之后再折半，保证无法通过任何方式提升上限）
     if (this.cfg.hpLock) {
       this.player.maxHp = Math.max(1, Math.floor(this.player.maxHp / 2));
       this.player.hp = this.player.maxHp;
     }
+
+    // v2.0 同伴系统：被救同伴的永久增益跨周目累积
+    this._applyCompanionBuffs();
     // 三败结局选择"不放弃"：获得信念，攻击翻倍
     if (this.grantFaith || this.meta.faith) {
       this.player.damageMult = 2;
@@ -147,6 +152,7 @@ export class GameScene extends Phaser.Scene {
     this.roomEnterLock = false;
     this.branch = null;
     this.catchAnim = null;
+    this.skillChoice = null;
     this.cycleEvents = new CycleEvents(this, this.cycle);
 
     // 渲染辅助
@@ -173,8 +179,8 @@ export class GameScene extends Phaser.Scene {
     // 载入第一间
     this._loadRoom();
 
-    // 出发台词
-    if (!this.inherited) {
+    // 出发台词（仅一周目；周目 2-8 由剧情独白/回忆接管）
+    if (!this.inherited && this.cycle === 1) {
       const line = departureLines[Math.floor(Math.random() * departureLines.length)];
       this.showDialogue('出发', line, '#ffd43b');
     }
@@ -206,15 +212,61 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ================= 技能 / 道具 =================
+  _applyCompanionBuffs() {
+    const buffs = this.meta.companionBuffs || {};
+    // 沉默者：暴击率永久 +5%（救助 3 次以上 +10%）
+    if (buffs.silent) {
+      this.player.critChance = (this.player.critChance || 0) + (buffs.silent >= 3 ? 0.1 : 0.05);
+    }
+    // 守望者：开局额外 1 层护盾
+    if (buffs.watchman) this.player.shield += 1;
+    // 交易员：商店折扣（在 _openShop 中生效）
+    this._traderDiscount = buffs.trader ? 0.9 : 1;
+  }
+
+  // 小 BOSS 击败后：三选一被动技能
+  _offerSkillChoice() {
+    if (this.skillChoice || this.gameOver || this.won) return;
+    const owned = new Set(this.run.skills.map(s => s.id));
+    const pool = skillsCfg.passive.filter(s => !owned.has(s.id));
+    if (pool.length === 0) return;
+    // 洗牌取 3 个
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    this.skillChoice = { options: pool.slice(0, Math.min(3, pool.length)) };
+    this.audio?.skillActivate();
+  }
+
+  chooseSkill(index) {
+    if (!this.skillChoice) return;
+    const sk = this.skillChoice.options[index];
+    this.skillChoice = null;
+    if (!sk) return;
+    if (this.run.addSkill(sk)) {
+      this._applySkill(sk);
+      this.showBanner(`获得被动技能：${sk.name}`, '#74c0fc', 2000);
+      this.audio?.skillActivate();
+    }
+  }
+
   _applySkill(skill) {
     if (!skill) return;
-    if (this._appliedSkillId === skill.id) return;
-    this._appliedSkillId = skill.id;
+    if (!this._appliedSkills) this._appliedSkills = new Set();
+    if (this._appliedSkills.has(skill.id)) return;
+    this._appliedSkills.add(skill.id);
     switch (skill.effect) {
       case 'moveSpeed': this.player.moveSpeedMult = skill.value; break;
       case 'fireRate': this.player.fireRateMult = skill.value; break;
       case 'bulletSpeed': this.player.bulletSpeedMult = skill.value; break;
-      case 'maxHp': this.player.maxHp += skill.value; this.player.hp += skill.value; break;
+      case 'maxHp':
+        if (this.player.hpLocked) {
+          this.showBanner('血条已被周目封锁，无法提升上限', '#868e96', 1600);
+        } else {
+          this.player.maxHp += skill.value; this.player.hp += skill.value;
+        }
+        break;
       case 'invincibleBonus': this.player.invincibleBonus = skill.value; break;
       case 'critChance': this.player.critChance = skill.value; break;
       // v1.5 新增被动
@@ -349,13 +401,16 @@ export class GameScene extends Phaser.Scene {
     }
     this.cycleEvents?.clear();
     this.catchAnim = null;
+    this.skillChoice = null;
     this.enemySlowUntil = 0;
     this._finalMemoryRoom = false;
     this.zoneGfx.clear();
     this.cageGfx.clear();
 
-    // 房间主题
-    this.bgImage?.setTexture('bg_' + area.bg);
+    // 房间主题（每个子区域随机使用一套配色变体）
+    const themeVariant = this.run.themeVariants?.[room.area] || 0;
+    const bgKey = 'bg_' + area.bg + (themeVariant ? 'v2' : '');
+    this.bgImage?.setTexture(this.textures.exists(bgKey) ? bgKey : 'bg_' + area.bg);
 
     // 玩家回到左侧入口
     this.player.x = PLAY.x + 90;
@@ -376,6 +431,7 @@ export class GameScene extends Phaser.Scene {
       miniBoss: '小 BOSS', stageBoss: '关卡 BOSS', finalBoss: '最终 BOSS', branch: '分岔路',
     };
     let title = `${area.sub} ${area.subName} · ${titles[room.type] || ''}`;
+    if (themeVariant) title += ' · 异色';
     if (room.variant === 'dark') title += ' · 黑暗层';
     else if (room.variant === 'challenge') title += ' · 挑战层';
     else if (room.variant === 'treasure') title += ' · 宝箱层';
@@ -453,6 +509,23 @@ export class GameScene extends Phaser.Scene {
           this.audio?.startBgm(room.type === 'finalBoss' ? 'boss' : 'miniboss');
           // 图鉴记录
           this._recordBoss(room.boss);
+          // 肘击王战前「希望与绝望」对白（根据信念 / 三败次数 / 周目变化）
+          if (room.boss === 'zjw') {
+            const showZJWLine = (tries) => {
+              if (this.gameOver || this.won) return;
+              if (this.dialogueActive) {
+                if (tries > 0) this._delay(800, () => showZJWLine(tries - 1));
+                return;
+              }
+              let line;
+              if (this.meta.faith) line = '你……怎么还在？……不可能。';
+              else if ((this.meta.threeDefeat || 0) >= 1) line = '又来一个送死的？';
+              else if (this.cycle >= 6) line = '希望？绝望？走到这里的人，从来都只有绝望。';
+              else line = '希望与绝望——站在我面前的人，从来都只有绝望。';
+              this.showDialogue('肘击王', line, '#ff006e');
+            };
+            this._delay(700, () => showZJWLine(4));
+          }
         }
       }
     }
@@ -565,11 +638,12 @@ export class GameScene extends Phaser.Scene {
         this.run.inventory.push(def);
       }
     });
-    // 技能
-    if (data.skill) {
-      this.run.passiveSkill = data.skill;
-      this._applySkill(data.skill);
-    }
+    // 技能（继承全部被动技能，兼容旧的单技能快照）
+    const skillIds = Array.isArray(data.skills) ? data.skills : (data.skill ? [data.skill] : []);
+    skillIds.forEach(id => {
+      const sk = typeof id === 'string' ? skillsCfg.passive.find(s => s.id === id) : id;
+      if (sk && this.run.addSkill(sk)) this._applySkill(sk);
+    });
     // 特殊子弹
     this.run.unlockedBullets = data.unlockedBullets || ['normal'];
     this.run.specialBullet = data.specialBullet || 'normal';
@@ -585,6 +659,13 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: sprite, y: y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: sprite, angle: { from: -6, to: 6 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.drops.push({ x, y, item: itemDef, sprite, cost });
+  }
+
+  // 弹药掉落（补充特殊子弹）
+  _spawnAmmo(x, y, amount = 5) {
+    const sprite = this.add.image(x, y, 'bullet_player').setDisplaySize(30, 30).setDepth(45);
+    this.tweens.add({ targets: sprite, y: y - 7, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.drops.push({ x, y, ammo: amount, sprite, cost: 0 });
   }
 
   _spawnChest(x, y) {
@@ -687,10 +768,11 @@ export class GameScene extends Phaser.Scene {
   // ===== 交易员商店 =====
   _openShop(npcName) {
     const items = [];
+    const discount = this._traderDiscount || 1;
     for (let i = 0; i < 3; i++) {
       const def = this.run.rollItem(true);
-      const price = def.rarity === '史诗' ? 160 : def.rarity === '稀有' ? 110 : 60;
-      items.push({ def, price, sold: false });
+      const base = def.rarity === '史诗' ? 160 : def.rarity === '稀有' ? 110 : 60;
+      items.push({ def, price: Math.round(base * discount), sold: false });
     }
     this.shop = { npcName, items };
     this.audio?.button();
@@ -825,6 +907,12 @@ export class GameScene extends Phaser.Scene {
 
     // 商店中：暂停战斗
     if (this.shop) {
+      this.player.syncSprite(now);
+      return;
+    }
+
+    // 三选一技能选择中：暂停战斗
+    if (this.skillChoice) {
       this.player.syncSprite(now);
       return;
     }
@@ -1163,6 +1251,25 @@ export class GameScene extends Phaser.Scene {
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       if (Math.hypot(this.player.x - d.x, this.player.y - d.y) < 44) {
+        // 弹药拾取
+        if (d.ammo) {
+          if (this.run.specialBullet === 'normal' && this.run.unlockedBullets.length > 1) {
+            this.run.specialBullet = this.run.unlockedBullets[this.run.unlockedBullets.length - 1];
+          }
+          this.run.specialAmmo += d.ammo;
+          this.audio?.pickup();
+          this.showBanner(`弹药 +${d.ammo}`, '#74c0fc', 1200);
+          this.spawnParticles(d.x, d.y, '#74c0fc', 6);
+          if (d.sprite) {
+            this.tweens.killTweensOf(d.sprite);
+            this.tweens.add({
+              targets: d.sprite, y: d.sprite.y - 30, alpha: 0, scaleX: d.sprite.scaleX * 1.3, scaleY: d.sprite.scaleY * 1.3,
+              duration: 200, onComplete: () => d.sprite?.destroy(),
+            });
+          }
+          this.drops.splice(i, 1);
+          continue;
+        }
         const item = d.item;
         // 道具房收费
         if (d.cost > 0 && this.run.gold < d.cost) {
@@ -1439,6 +1546,17 @@ export class GameScene extends Phaser.Scene {
     if (Math.random() < dropChance) {
       this._spawnDrop(this.run.rollItem(elite ? false : true), enemy.x, enemy.y);
     }
+    // 弹药掉落（补充特殊子弹）
+    const ammoChance = elite ? 0.25 : 0.08;
+    if (this.run.unlockedBullets.length > 1 && Math.random() < ammoChance) {
+      this._spawnAmmo(enemy.x + 18, enemy.y + 10, 5);
+    }
+    // 图鉴击败统计
+    const m2 = loadMeta();
+    if (!m2.codex.defeated) m2.codex.defeated = {};
+    m2.codex.defeated[enemy.id] = (m2.codex.defeated[enemy.id] || 0) + 1;
+    saveMeta(m2);
+    this.meta = m2;
     enemy.playDeath();
   }
 
@@ -1495,6 +1613,12 @@ export class GameScene extends Phaser.Scene {
 
     // 周目剧情 BOSS 后事件
     this.cycleEvents?.onBossDefeated(id, boss);
+
+    // 小 BOSS 击败后：三选一被动技能
+    const MINI_BOSSES = ['reader', 'timer', 'chalkboard', 'ranking', 'overseer', 'broadcast'];
+    if (MINI_BOSSES.includes(id)) {
+      this._delay(1900, () => this._offerSkillChoice());
+    }
 
     // 小 BOSS 击败后解救一名 NPC
     if (id !== 'zjw' && id !== 'bulletin' && id !== 'tribunal' && id !== 'divide') {

@@ -218,6 +218,11 @@ export class AudioSystem {
 
   startBgm(type) { this.synth.startBgm(type); }
   stopBgm() { this.synth.stopBgm(); }
+  // 暂停时 BGM 音量降低 50%
+  duckBgm(on) {
+    const s = loadSettings();
+    this.synth.setBgmVolume((s.bgmVolume ?? 0.6) * (on ? 0.5 : 1));
+  }
 
   _play(name, fn, throttle = 30) {
     const now = performance.now();

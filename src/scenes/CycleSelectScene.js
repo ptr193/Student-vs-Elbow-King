@@ -15,7 +15,7 @@ export class CycleSelectScene extends Phaser.Scene {
     this.add.text(W / 2, 46, t('cycleSelectTitle'), textStyle(38, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
 
     if (!meta.completed) {
-      this.add.text(W / 2, H / 2 - 20, '通关全部 8 周目后解锁周目选择', textStyle(26, '#adb5bd')).setOrigin(0.5);
+      this.add.text(W / 2, H / 2 - 20, t('lockedHint'), textStyle(26, '#adb5bd')).setOrigin(0.5);
       this.add.text(W / 2, H / 2 + 30, `当前进度：第 ${meta.cycle || 1} 周目 / 已解锁至第 ${meta.maxCycle || 1} 周目`, textStyle(18, '#868e96')).setOrigin(0.5);
       addButton(this, 100, H - 46, 140, 44, t('back'), () => this.scene.start('Menu'), { fontSize: 18 });
       return;

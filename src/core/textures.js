@@ -939,7 +939,8 @@ export function generateAllTextures(scene) {
 
   // 高精度像素房间背景
   Object.keys(ROOM_THEMES).forEach(k => {
-    add(scene, 'bg_' + k, drawRoomBgHi(k));
+    add(scene, 'bg_' + k, drawRoomBgHi(k, 0));
+    add(scene, 'bg_' + k + 'v2', drawRoomBgHi(k, 1));
   });
 
   // 黑暗层遮罩（特殊楼层 / 黑暗周目）

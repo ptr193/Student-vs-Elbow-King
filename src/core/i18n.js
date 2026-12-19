@@ -1,6 +1,6 @@
 import { loadSettings } from './save.js';
 
-// 轻量多语言：界面常用文案（中文 / 英文），叙事文本保持中文
+// 轻量多语言：界面常用文案（中文 / English），叙事文本保持中文
 const DICT = {
   zh: {
     title: '大战肘击王',
@@ -16,11 +16,23 @@ const DICT = {
     cycleSelect: '周目选择',
     back: '返回',
     skip: '跳过',
-    pause: '暂停',
+    pause: '暂 停',
     resume: '继续游戏',
+    restart: '重新开始',
     toMenu: '返回主菜单',
+    ready: '准备……',
+    go: '开始！',
     settingsTitle: '设 置',
-    language: '语言',
+    bgmVol: 'BGM 音量',
+    sfxVol: '音效音量',
+    shake: '屏幕震动',
+    particles: '粒子效果',
+    joystick: '摇杆大小',
+    language: '语言 / Language',
+    toggle: '切换',
+    reset: '恢复默认',
+    on: '开', off: '关',
+    full: '全部', simple: '简化',
     codexTitle: '图 鉴',
     collectionTitle: '收 藏',
     achievementsTitle: '成 就',
@@ -31,6 +43,12 @@ const DICT = {
     tabItems: '道具',
     tabNpcs: 'NPC',
     locked: '未解锁',
+    select: '选择',
+    unlockAt: '第 {n} 周目解锁',
+    lockedHint: '通关全部 8 周目后解锁周目选择',
+    cycleInfo: '第 {c} 周目 · 已解锁至第 {m} 周目',
+    weaponInfo: '{tier} · 伤害 {dmg} · 射速 {rate}/s',
+    weaponInfoMulti: '{tier} · 伤害 {dmg} × {count} · 射速 {rate}/s',
   },
   en: {
     title: 'ELBOW KING',
@@ -46,11 +64,23 @@ const DICT = {
     cycleSelect: 'Cycles',
     back: 'Back',
     skip: 'Skip',
-    pause: 'Paused',
+    pause: 'PAUSED',
     resume: 'Resume',
+    restart: 'Restart',
     toMenu: 'Main Menu',
+    ready: 'Ready...',
+    go: 'Go!',
     settingsTitle: 'SETTINGS',
-    language: 'Language',
+    bgmVol: 'BGM Volume',
+    sfxVol: 'SFX Volume',
+    shake: 'Screen Shake',
+    particles: 'Particles',
+    joystick: 'Joystick Size',
+    language: 'Language / 语言',
+    toggle: 'Switch',
+    reset: 'Defaults',
+    on: 'ON', off: 'OFF',
+    full: 'Full', simple: 'Simple',
     codexTitle: 'CODEX',
     collectionTitle: 'COLLECTION',
     achievementsTitle: 'ACHIEVEMENTS',
@@ -61,6 +91,12 @@ const DICT = {
     tabItems: 'Items',
     tabNpcs: 'NPC',
     locked: 'Locked',
+    select: 'Select',
+    unlockAt: 'Unlocks at Cycle {n}',
+    lockedHint: 'Clear all 8 cycles to unlock cycle select',
+    cycleInfo: 'Cycle {c} · Unlocked to Cycle {m}',
+    weaponInfo: '{tier} · DMG {dmg} · Rate {rate}/s',
+    weaponInfoMulti: '{tier} · DMG {dmg} × {count} · Rate {rate}/s',
   },
 };
 
@@ -68,7 +104,11 @@ export function getLang() {
   return loadSettings().lang === 'en' ? 'en' : 'zh';
 }
 
-export function t(key) {
+export function t(key, vars) {
   const lang = getLang();
-  return (DICT[lang] && DICT[lang][key]) || DICT.zh[key] || key;
+  let str = (DICT[lang] && DICT[lang][key]) || DICT.zh[key] || key;
+  if (vars) {
+    Object.keys(vars).forEach(k => { str = str.replace(`{${k}}`, vars[k]); });
+  }
+  return str;
 }

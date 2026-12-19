@@ -9,11 +9,20 @@ const THEMES = {
   C3: { f1: '#2e2818', f2: '#241f12', fHi: '#3b3320', fLo: '#14110a', wall: '#221d10', wallHi: '#3a3220', wallLo: '#0d0b06', lamp: '#ff006e', lampGlow: 'rgba(255,0,110,0.10)', deco: '#6b5a3a' },
 };
 
-export function drawRoomBgHi(key) {
-  const th = THEMES[key] || THEMES.C1A;
+// 每个区域的第二套配色变体（v1.5 楼层主题变体）
+const ALT_THEMES = {
+  C1A: { f1: '#3a4048', f2: '#2e333c', fHi: '#474f5a', fLo: '#1f232b', wall: '#2b303a', wallHi: '#3f4858', wallLo: '#14171d', lamp: '#74c0fc', lampGlow: 'rgba(116,192,252,0.10)', deco: '#7c8aa6' },
+  C1B: { f1: '#3d3a26', f2: '#32301f', fHi: '#4d4a30', fLo: '#221f13', wall: '#2e2b1a', wallHi: '#464226', wallLo: '#141209', lamp: '#ffd43b', lampGlow: 'rgba(255,212,59,0.10)', deco: '#8a8050' },
+  C2A: { f1: '#3a2028', f2: '#2e1a20', fHi: '#4a2a34', fLo: '#200f14', wall: '#2e1820', wallHi: '#442430', wallLo: '#15090d', lamp: '#cc5de8', lampGlow: 'rgba(204,93,232,0.10)', deco: '#96424f' },
+  C2B: { f1: '#182a3a', f2: '#122230', fHi: '#203a50', fLo: '#0c1824', wall: '#142433', wallHi: '#203a52', wallLo: '#08121c', lamp: '#63e6be', lampGlow: 'rgba(99,230,190,0.10)', deco: '#3f6a8c' },
+  C3: { f1: '#2a2230', f2: '#201a26', fHi: '#362c3e', fLo: '#120e16', wall: '#1e1824', wallHi: '#342a40', wallLo: '#0a070d', lamp: '#ffd43b', lampGlow: 'rgba(255,212,59,0.10)', deco: '#6b5a7a' },
+};
+
+export function drawRoomBgHi(key, variant = 0) {
+  const th = (variant && ALT_THEMES[key]) ? ALT_THEMES[key] : (THEMES[key] || THEMES.C1A);
   const { c, x } = makeCanvas(1280, 720);
   x.imageSmoothingEnabled = false;
-  const rnd = prand(key.length * 977 + 13);
+  const rnd = prand(key.length * 977 + 13 + variant * 7919);
 
   // ---- 地板底色 ----
   x.fillStyle = th.fLo;

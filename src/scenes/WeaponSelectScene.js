@@ -14,7 +14,7 @@ export class WeaponSelectScene extends Phaser.Scene {
     const cycle = data?.cycle || meta.cycle || 1;
     this.add.rectangle(W / 2, H / 2, W, H, 0x0a0c14);
     this.add.text(W / 2, 52, t('weaponTitle'), textStyle(38, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
-    this.add.text(W / 2, 96, `第 ${cycle} 周目 · 已解锁至第 ${meta.maxCycle} 周目`, textStyle(16, '#adb5bd')).setOrigin(0.5);
+    this.add.text(W / 2, 96, t('cycleInfo', { c: cycle, m: meta.maxCycle || 1 }), textStyle(16, '#adb5bd')).setOrigin(0.5);
 
     weapons.forEach((w, i) => {
       const unlocked = w.unlockCycle <= (meta.maxCycle || 1);
@@ -24,13 +24,16 @@ export class WeaponSelectScene extends Phaser.Scene {
       const y = 250 + row * 220;
       const box = this.add.image(x, y, 'ui_panel').setDisplaySize(400, 180).setAlpha(unlocked ? 0.95 : 0.4);
       this.add.text(x, y - 56, w.name, textStyle(24, unlocked ? '#ffd43b' : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
-      this.add.text(x, y - 26, `${w.tier} · 伤害 ${w.damage}${w.count > 1 ? ` × ${w.count}` : ''} · 射速 ${Math.round(1000 / w.cd)}/s`, textStyle(14, '#adb5bd')).setOrigin(0.5);
+      const infoStr = w.count > 1
+        ? t('weaponInfoMulti', { tier: w.tier, dmg: w.damage, count: w.count, rate: Math.round(1000 / w.cd) })
+        : t('weaponInfo', { tier: w.tier, dmg: w.damage, rate: Math.round(1000 / w.cd) });
+      this.add.text(x, y - 26, infoStr, textStyle(14, '#adb5bd')).setOrigin(0.5);
       this.add.text(x, y + 8, w.desc, textStyle(14, '#dee2e6', { align: 'center', wordWrap: { width: 340 } })).setOrigin(0.5);
       if (!unlocked) {
-        this.add.text(x, y + 54, `第 ${w.unlockCycle} 周目解锁`, textStyle(15, '#fa5252', { fontStyle: 'bold' })).setOrigin(0.5);
+        this.add.text(x, y + 54, t('unlockAt', { n: w.unlockCycle }), textStyle(15, '#fa5252', { fontStyle: 'bold' })).setOrigin(0.5);
         box.setTint(0x555555);
       } else {
-        const btn = addButton(this, x, y + 56, 180, 42, '选择', () => {
+        addButton(this, x, y + 56, 180, 42, t('select'), () => {
           const m = loadMeta();
           m.weapon = w.id;
           saveMeta(m);

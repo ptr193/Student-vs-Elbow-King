@@ -31,6 +31,14 @@ export class BossZJW extends BossBase {
     this.nextChargeAt = now + 2800;
     this.nextBarrageAt = now + 1800;
     this.defense = false;
+    // P1 → P2 嘲讽台词
+    this.scene._delay?.(700, () => {
+      try {
+        if (this.scene && !this.scene.gameOver) {
+          this.scene.showBanner('肘击王：「就这点本事？让你看看真正的绝望。」', '#ff006e', 2600);
+        }
+      } catch (e) {}
+    });
   }
 
   takeHit(dmg, now) {

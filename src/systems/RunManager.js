@@ -19,7 +19,9 @@ export class RunManager {
     this.cfg = CYCLE_CONFIG[Math.max(0, Math.min(7, this.cycle - 1))];
     this.rooms = this._buildRooms();
     this.roomIndex = 0;
-    this.passiveSkill = this._rollSkill();
+    this.skills = [];
+    const firstSkill = this._rollSkill();
+    if (firstSkill) this.skills.push(firstSkill);
     this.specialBullet = 'normal';
     this.specialAmmo = 0;
     this.unlockedBullets = ['normal'];
@@ -43,10 +45,12 @@ export class RunManager {
         const def = getItemById(id);
         if (def && this.inventory.length < 3) this.inventory.push(def);
       });
-      if (r.skill) {
-        const sk = getSkillById(r.skill);
-        if (sk) this.passiveSkill = sk;
-      }
+      // 恢复被动技能（支持多技能数组，兼容旧的单技能字段）
+      const ids = Array.isArray(r.skills) ? r.skills : (r.skill ? [r.skill] : []);
+      ids.forEach(id => {
+        const sk = getSkillById(id);
+        if (sk && !this.skills.some(x => x.id === sk.id)) this.skills.push(sk);
+      });
       this.unlockedBullets = r.unlockedBullets || ['normal'];
       this.specialBullet = r.specialBullet || 'normal';
       this.specialAmmo = r.specialAmmo || 0;
@@ -91,6 +95,8 @@ export class RunManager {
       idxs.forEach((k, n) => { rooms[k] = shuffled[n]; });
       i = j;
     }
+    // 楼层主题变体：每个子区域随机使用一套配色变体
+    this.themeVariants = [0, 1, 2, 3, 4].map(() => (Math.random() < 0.5 ? 0 : 1));
     // 特殊楼层变体：黑暗层 / 挑战层 / 宝箱层（每个战斗房随机）
     rooms.forEach((room, idx) => {
       if (room.type !== 'battle' || idx === 0) return;
@@ -100,6 +106,16 @@ export class RunManager {
       else if (roll < 0.36) room.variant = 'treasure';
     });
     return rooms;
+  }
+
+  // 兼容旧代码：passiveSkill 指向第一个被动技能
+  get passiveSkill() { return this.skills[0] || null; }
+
+  addSkill(skill) {
+    if (!skill) return false;
+    if (this.skills.some(s => s.id === skill.id)) return false;
+    this.skills.push(skill);
+    return true;
   }
 
   get room() { return this.rooms[this.roomIndex]; }
@@ -159,6 +175,7 @@ export class RunManager {
     return {
       items: this.inventory.map(i => i.id),
       gold: this.gold,
+      skills: this.skills.map(s => s.id),
       skill: this.passiveSkill?.id || null,
       specialBullet: this.specialBullet,
       specialAmmo: this.specialAmmo,

@@ -47,11 +47,22 @@ export class Enemy {
     this._turnUntil = 0;
     this._hitUntil = 0;
     this._dying = false;
-    // 出场弹出动画
-    this.sprite.setScale(this._baseSX * 0.4, this._baseSY * 0.4);
+    // 入场动画：从最近的房间边缘滑入 + 弹出
+    const edges = [
+      { d: x - PLAY.x, ox: -100, oy: 0 },
+      { d: PLAY.x + PLAY.w - x, ox: 100, oy: 0 },
+      { d: y - PLAY.y, ox: 0, oy: -100 },
+      { d: PLAY.y + PLAY.h - y, ox: 0, oy: 100 },
+    ].sort((a, b) => a.d - b.d);
+    const e0 = edges[0];
+    const sx0 = x + e0.ox, sy0 = y + e0.oy;
+    this.sprite.setPosition(sx0, sy0);
+    this.sprite.setScale(this._baseSX * 0.6, this._baseSY * 0.6);
+    this._enterUntil = performance.now() + 280;
+    scene.tweens.add({ targets: this.sprite, x, y, duration: 280, ease: 'Cubic.easeOut' });
     scene.tweens.add({
       targets: this.sprite, scaleX: this._baseSX, scaleY: this._baseSY,
-      duration: 200, ease: 'Back.easeOut',
+      duration: 280, ease: 'Back.easeOut',
     });
     // 血条（精英怪显示）
     if (this.kind === 'elite') {
@@ -67,6 +78,8 @@ export class Enemy {
 
   update(dt, now, player) {
     if (this.dead) return;
+    // 入场滑入中：位置与缩放由 tween 控制，暂不执行 AI
+    if (now < (this._enterUntil || 0)) return;
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const dist = Math.hypot(dx, dy) || 1;

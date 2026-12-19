@@ -1,5 +1,7 @@
 import story from '../data/cycle_story.json';
 import { W, H, PLAY } from '../core/constants.js';
+import { loadMeta } from '../core/save.js';
+import npcs from '../data/npcs.json';
 
 // v2.0 周目剧情事件：2 周目虚影引路 / 3 周目追击同学 / 4 周目未来妻子 / 5、7 周目独白 / 8 周目回忆重放
 export class CycleEvents {
@@ -11,6 +13,7 @@ export class CycleEvents {
     this.memoryGhosts = [];
     this.memoryIdx = {};
     this.areasStarted = new Set();
+    this.chaserChapters = new Set();
     this.wifeGhost = null;
   }
 
@@ -71,10 +74,21 @@ export class CycleEvents {
       const x = Math.min(W - 240, p.x + 220);
       this._spawnActor('guide', 'player_idle_0', '虚影', '#74c0fc', x, H / 2);
     } else if (this.cycle === 3) {
-      // 每个大区域第一次进入时，同学开始追击
-      if (!this.areasStarted.has(areaIdx)) {
-        this.areasStarted.add(areaIdx);
-        this.pending = { type: 'chaser', at: now + 1200, areaIdx };
+      // 每个大章（C1 / C2 / C3）第一次进入时，一位同学开始追击（共 3 次，同学不同）
+      const chapter = Math.floor(areaIdx / 2);
+      if (!this.chaserChapters.has(chapter)) {
+        this.chaserChapters.add(chapter);
+        let name = story.chaser.names[chapter % story.chaser.names.length];
+        try {
+          // 追击同学优先来自此前被救 / 被背刺的 NPC
+          const meta = loadMeta();
+          const met = Object.keys(meta.codex.npcs || {});
+          if (met.length > chapter) {
+            const npc = npcs.find(n => n.id === met[chapter]);
+            if (npc) name = npc.name;
+          }
+        } catch (e) {}
+        this.pending = { type: 'chaser', at: now + 1200, areaIdx, name };
       }
     } else if (this.cycle === 4) {
       if (room.type === 'finalBoss') {
@@ -98,6 +112,7 @@ export class CycleEvents {
       }
     } else if (this.cycle === 8) {
       // 回忆重放
+      this._spawnNpcGhosts();
       if (room.type === 'finalBoss') {
         // 终章：回到起点，看到最初的自己
         this._spawnMemoryGhost('self');
@@ -112,6 +127,20 @@ export class CycleEvents {
         }
       }
     }
+  }
+
+  // 八周目：所有 NPC 以虚影形式出现在回忆中
+  _spawnNpcGhosts() {
+    const ids = ['silent', 'trader', 'top_student', 'bystander', 'watchman'];
+    ids.forEach((id, i) => {
+      const tex = 'npc_' + id;
+      if (!this.scene.textures.exists(tex)) return;
+      const src = this.scene.textures.get(tex).getSourceImage();
+      const img = this.scene.add.image(430 + i * 105, H - 118, tex)
+        .setDisplaySize(src.width * 1.05, src.height * 1.05)
+        .setAlpha(0.18).setTint(0xffe8a0).setDepth(53);
+      this.memoryGhosts.push({ img, label: null });
+    });
   }
 
   _spawnMemoryGhost(kind) {
@@ -162,7 +191,7 @@ export class CycleEvents {
     if (this.pending && now >= this.pending.at) {
       const x = PLAY.x + 36;
       const y = p.y > H / 2 ? PLAY.y + 110 : PLAY.y + PLAY.h - 110;
-      this._spawnActor('chaser', 'npc_chaser', story.chaser.names[this.pending.areaIdx % story.chaser.names.length], '#e03131', x, y);
+      this._spawnActor('chaser', 'npc_chaser', this.pending.name || story.chaser.names[this.pending.areaIdx % story.chaser.names.length], '#e03131', x, y);
       this.pending = null;
       scene.showBanner('有同学追了上来！', '#e03131', 1600);
     }

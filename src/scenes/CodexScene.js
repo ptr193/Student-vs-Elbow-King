@@ -8,89 +8,140 @@ import items from '../config/items.json';
 
 const ENEMY_IDS = ['paperling', 'redmarker', 'inkdrop', 'paperplane', 'shredder', 'punctuator',
   'bellringer', 'stackpile', 'echo', 'corrector', 'perfect', 'cabinet'];
-const BOSS_IDS = ['reader', 'timer', 'chalkboard', 'ranking', 'bulletin', 'tribunal', 'zjw',
-  'overseer', 'broadcast', 'divide'];
+const MINI_BOSS_IDS = ['reader', 'timer', 'chalkboard', 'ranking', 'overseer', 'broadcast'];
+const STAGE_BOSS_IDS = ['bulletin', 'tribunal', 'divide'];
+const FINAL_BOSS_IDS = ['zjw'];
+const BOSS_IDS = [...MINI_BOSS_IDS, ...STAGE_BOSS_IDS, ...FINAL_BOSS_IDS];
 
 export class CodexScene extends Phaser.Scene {
   constructor() { super('Codex'); }
 
   create() {
     const meta = loadMeta();
+    this.meta = meta;
     this.add.rectangle(W / 2, H / 2, W, H, 0x0a0c14);
-    this.add.text(W / 2, 44, t('codexTitle'), textStyle(38, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+    this.add.text(W / 2, 42, t('codexTitle'), textStyle(36, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
 
-    // 标签页
+    // 主标签页
     this.tab = 'enemies';
+    this.enemyFilter = 'all';
     const tabDefs = [
       { id: 'enemies', label: t('tabEnemies') },
       { id: 'items', label: t('tabItems') },
       { id: 'npcs', label: t('tabNpcs') },
     ];
     tabDefs.forEach((tb, i) => {
-      addButton(this, W / 2 - 180 + i * 180, 92, 150, 40, tb.label, () => {
+      addButton(this, W / 2 - 180 + i * 180, 86, 150, 38, tb.label, () => {
         this.tab = tb.id;
         this._render(meta);
-      }, { fontSize: 17, depth: 20 });
+      }, { fontSize: 16, depth: 20 });
+    });
+
+    // 怪物分类子标签
+    this.filterDefs = [
+      { id: 'all', label: '全部' },
+      { id: 'trash', label: '杂兵' },
+      { id: 'elite', label: '精英怪' },
+      { id: 'mini', label: '小 BOSS' },
+      { id: 'stage', label: '关卡 BOSS' },
+      { id: 'final', label: '最终 BOSS' },
+    ];
+    this.filterBtns = [];
+    this.filterDefs.forEach((f, i) => {
+      const btn = addButton(this, 170 + i * 128, 130, 118, 30, f.label, () => {
+        this.enemyFilter = f.id;
+        this._render(meta);
+      }, { fontSize: 13, depth: 20 });
+      this.filterBtns.push(btn);
     });
 
     this.content = this.add.container(0, 0).setDepth(5);
     this._render(meta);
 
-    addButton(this, 92, 48, 130, 42, t('back'), () => this.scene.start('Menu'), { fontSize: 18 });
+    addButton(this, 92, 46, 130, 42, t('back'), () => this.scene.start('Menu'), { fontSize: 18 });
   }
 
   _render(meta) {
     this.content.removeAll(true);
+    this.filterBtns.forEach(b => { b.img?.setVisible?.(this.tab === 'enemies'); b.txt?.setVisible?.(this.tab === 'enemies'); });
     if (this.tab === 'enemies') this._renderEnemies(meta);
-    else if (this.tab === 'items') this._renderItems();
+    else if (this.tab === 'items') this._renderItems(meta);
     else this._renderNpcs(meta);
   }
 
   _renderEnemies(meta) {
     const cols = 5;
-    const entries = [
-      ...ENEMY_IDS.map(id => ({
-        id, name: ENEMY_DEFS[id].name, desc: ENEMY_DEFS[id].desc,
-        unlocked: !!meta.codex.enemies[id], color: ENEMY_DEFS[id].color,
-      })),
-      ...BOSS_IDS.map(id => ({
-        id, name: BOSS_INFO[id].name,
+    const f = this.enemyFilter;
+    const list = [];
+    if (f === 'all' || f === 'trash' || f === 'elite') {
+      ENEMY_IDS.filter(id => f === 'all' || ENEMY_DEFS[id].kind === f).forEach(id => {
+        list.push({
+          id, name: ENEMY_DEFS[id].name, desc: ENEMY_DEFS[id].desc,
+          unlocked: !!meta.codex.enemies[id], color: ENEMY_DEFS[id].color,
+          enc: meta.codex.enemies[id] || 0, defeated: meta.codex.defeated?.[id] || 0,
+          isBoss: false,
+        });
+      });
+    }
+    const addBosses = (ids) => ids.forEach(id => {
+      const info = BOSS_INFO[id];
+      list.push({
+        id, name: info.name,
         desc: id === 'zjw' ? '王座上的绝对统治者，压倒性强大'
           : id === 'divide' ? '巨大的刀形剪影，一刀两断生出你的影子'
-            : '守在一间房里的强敌',
-        unlocked: !!meta.codex.bosses[id], color: BOSS_INFO[id].color,
-      })),
-    ];
-    entries.forEach((e, i) => {
+            : id === 'overseer' ? '悬在头顶的监控之眼，光柱如影随形'
+              : id === 'broadcast' ? '喇叭口发出的声波覆盖全场，唯有死角可躲'
+                : '守在一间房里的强敌',
+        unlocked: !!meta.codex.bosses[id], color: info.color,
+        enc: meta.codex.bosses[id] || 0, defeated: meta.codex.bosses[id + '_defeated'] ? 1 : 0,
+        isBoss: true,
+      });
+    });
+    if (f === 'all' || f === 'mini') addBosses(MINI_BOSS_IDS);
+    if (f === 'all' || f === 'stage') addBosses(STAGE_BOSS_IDS);
+    if (f === 'all' || f === 'final') addBosses(FINAL_BOSS_IDS);
+
+    list.forEach((e, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
       const x = 148 + col * 246;
-      const y = 172 + row * 104;
+      const y = 200 + row * 104;
       const box = this.add.rectangle(x, y, 226, 92, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const name = this.add.text(x, y - 26, e.unlocked ? e.name : '？？？？', textStyle(16, e.unlocked ? e.color : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
-      const desc = this.add.text(x, y + 12, e.unlocked ? e.desc : '尚未遭遇', textStyle(11, '#adb5bd', { align: 'center', wordWrap: { width: 204 } })).setOrigin(0.5);
+      const name = this.add.text(x, y - 30, e.unlocked ? e.name : '？？？？', textStyle(15, e.unlocked ? e.color : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
+      const desc = this.add.text(x, y + 4, e.unlocked ? e.desc : '尚未遭遇', textStyle(10, '#adb5bd', { align: 'center', wordWrap: { width: 204 } })).setOrigin(0.5);
       this.content.add([box, name, desc]);
+      if (e.unlocked) {
+        const stat = e.isBoss
+          ? (e.defeated ? '已击败' : '未击败')
+          : `遭遇 ${e.enc} 次 · 击败 ${e.defeated} 次`;
+        const st = this.add.text(x, y + 34, stat, textStyle(10, e.defeated ? '#69db7c' : '#868e96')).setOrigin(0.5);
+        this.content.add(st);
+      }
       const iconKey = e.unlocked ? 'k_icon_unlocked' : 'k_icon_locked';
       if (this.textures.exists(iconKey)) {
-        const icon = this.add.image(x + 96, y - 36, iconKey).setDisplaySize(16, 16)
+        const icon = this.add.image(x + 96, y - 38, iconKey).setDisplaySize(15, 15)
           .setTint(e.unlocked ? 0x69db7c : 0x5c6370);
         this.content.add(icon);
       }
     });
   }
 
-  _renderItems() {
+  _renderItems(meta) {
     const cols = 5;
+    const seen = meta.seen?.items || [];
     items.forEach((it, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
       const x = 148 + col * 246;
-      const y = 168 + row * 98;
+      const y = 176 + row * 98;
       const box = this.add.rectangle(x, y, 226, 86, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
       const icon = this.add.image(x - 82, y, it.icon).setDisplaySize(40, 40);
       const name = this.add.text(x - 50, y - 26, `${it.name}（${it.rarity}）`, textStyle(13, '#ffd43b')).setOrigin(0, 0.5);
-      const desc = this.add.text(x - 50, y + 8, it.desc, textStyle(10, '#adb5bd', { wordWrap: { width: 164 } })).setOrigin(0, 0.5);
+      const desc = this.add.text(x - 50, y + 4, it.desc, textStyle(10, '#adb5bd', { wordWrap: { width: 164 } })).setOrigin(0, 0.5);
       this.content.add([box, icon, name, desc]);
+      const got = it.id === 'faith' ? !!meta.faith : seen.includes(it.id);
+      const mark = this.add.text(x - 50, y + 28, got ? '已获得' : '未获得', textStyle(10, got ? '#69db7c' : '#5c6370')).setOrigin(0, 0.5);
+      this.content.add(mark);
     });
   }
 
@@ -100,12 +151,20 @@ export class CodexScene extends Phaser.Scene {
       const col = i % cols;
       const row = Math.floor(i / cols);
       const x = 260 + col * 360;
-      const y = 200 + row * 180;
+      const y = 210 + row * 180;
       const unlocked = !!meta.codex.npcs[n.id];
-      const box = this.add.rectangle(x, y, 320, 150, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const name = this.add.text(x, y - 44, unlocked ? `${n.name}（${n.gender}）` : '？？？？', textStyle(18, unlocked ? '#ffd43b' : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
-      const desc = this.add.text(x, y + 10, unlocked ? `${n.trait}\n${n.rescue}` : '尚未相遇', textStyle(13, '#adb5bd', { align: 'center', wordWrap: { width: 290 } })).setOrigin(0.5);
+      const rescued = (meta.companionBuffs?.[n.id] || 0) >= 1;
+      const box = this.add.rectangle(x, y, 320, 156, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
+      const name = this.add.text(x, y - 54, unlocked ? `${n.name}（${n.gender}）` : '？？？？', textStyle(18, unlocked ? '#ffd43b' : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
+      const desc = this.add.text(x, y + 2, unlocked ? `${n.trait}\n${n.rescue}` : '尚未相遇', textStyle(12, '#adb5bd', { align: 'center', wordWrap: { width: 290 } })).setOrigin(0.5);
       this.content.add([box, name, desc]);
+      if (unlocked) {
+        let mark = rescued ? '已解救' : '已相遇';
+        let color = rescued ? '#69db7c' : '#868e96';
+        if (n.betray && rescued) { mark = '已解救 · 背刺 ✗'; color = '#ff6b6b'; }
+        const mk = this.add.text(x, y + 62, mark, textStyle(12, color, { fontStyle: 'bold' })).setOrigin(0.5);
+        this.content.add(mk);
+      }
     });
   }
 }

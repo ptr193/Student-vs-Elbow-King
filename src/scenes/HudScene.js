@@ -92,6 +92,9 @@ export class HudScene extends Phaser.Scene {
     // 交易员商店
     this.shopGroup = null;
     this.shopRef = null;
+    // 小 BOSS 三选一技能
+    this.skillChoiceGroup = null;
+    this.skillChoiceRef = null;
 
     this.events.once('shutdown', () => {
       this.quizGroup = null;
@@ -125,7 +128,8 @@ export class HudScene extends Phaser.Scene {
 
     // 武器 / 技能 / 子弹
     const wdef = getWeaponById(g.run.weapon);
-    this.skillText.setText(`武器：${wdef.name} · 被动：${g.run.passiveSkill?.name || '—'}`);
+    const skillNames = (g.run.skills || []).map(sk => sk.name).join(' / ') || '—';
+    this.skillText.setText(`武器：${wdef.name} · 被动：${skillNames}`);
     const bdef = getBulletById(g.run.specialBullet);
     if (g.run.specialBullet === 'normal') {
       this.bulletText.setText('特殊弹：—');
@@ -216,6 +220,43 @@ export class HudScene extends Phaser.Scene {
 
     // 交易员商店
     this._updateShop(g);
+
+    // 三选一被动技能
+    this._updateSkillChoice(g);
+  }
+
+  _updateSkillChoice(g) {
+    const sc = g.skillChoice;
+    if (!sc) {
+      if (this.skillChoiceGroup) {
+        this.skillChoiceGroup.destroy(true);
+        this.skillChoiceGroup = null;
+        this.skillChoiceRef = null;
+      }
+      return;
+    }
+    if (this.skillChoiceGroup && this.skillChoiceRef === sc) return;
+    if (this.skillChoiceGroup) this.skillChoiceGroup.destroy(true);
+    this.skillChoiceRef = sc;
+    const group = this.add.container(0, 0).setDepth(75);
+    const overlay = this.add.rectangle(W / 2, H / 2, W, H, 0x05060c, 0.8);
+    const panel = this.add.image(W / 2, H / 2, 'ui_panel').setDisplaySize(840, 460);
+    const title = this.add.text(W / 2, H / 2 - 176, '选择被动技能（三选一）', textStyle(30, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+    const hint = this.add.text(W / 2, H / 2 - 134, '击败小 BOSS 的奖励：选择一项永久生效（本局有效，死亡后可传承）', textStyle(15, '#adb5bd')).setOrigin(0.5);
+    group.add([overlay, panel, title, hint]);
+    sc.options.forEach((sk, i) => {
+      const x = W / 2 - 250 + i * 250;
+      const y = H / 2 + 10;
+      const box = this.add.image(x, y, 'slot').setDisplaySize(220, 230).setInteractive({ useHandCursor: true });
+      const name = this.add.text(x, y - 62, sk.name, textStyle(24, '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
+      const desc = this.add.text(x, y + 16, sk.desc, textStyle(16, '#dee2e6', { align: 'center', wordWrap: { width: 180 } })).setOrigin(0.5);
+      const pick = this.add.text(x, y + 84, '选择', textStyle(18, '#74c0fc', { fontStyle: 'bold' })).setOrigin(0.5);
+      box.on('pointerdown', () => g.chooseSkill(i));
+      box.on('pointerover', () => box.setAlpha(0.85));
+      box.on('pointerout', () => box.setAlpha(1));
+      group.add([box, name, desc, pick]);
+    });
+    this.skillChoiceGroup = group;
   }
 
   _updateShop(g) {

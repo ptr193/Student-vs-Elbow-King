@@ -17,8 +17,18 @@ export class InheritScene extends Phaser.Scene {
     glow.fillStyle(0xffffff, 0.9);
     glow.fillCircle(W / 2, H / 2, 300);
 
+    // 此前所有倒下的起义军虚影（从第 1 任到第 N-1 任依次排列）
+    const prevCount = Math.max(0, Math.min(7, gen - 1));
+    for (let i = 1; i <= prevCount; i++) {
+      const gx = W / 2 + (i - (prevCount + 1) / 2) * 110;
+      const gy = 150 + (i % 2) * 16;
+      const gh = this.add.image(gx, gy, 'player').setDisplaySize(66, 92).setAlpha(0.18).setTint(0x8b93a3);
+      this.tweens.add({ targets: gh, alpha: 0.07, duration: 1500 + i * 140, yoyo: true, repeat: -1 });
+      this.add.text(gx, gy + 58, `第 ${i} 任`, textStyle(12, '#6b7280')).setOrigin(0.5);
+    }
+
     // 上一任虚影
-    const ghost = this.add.image(W / 2, H / 2 - 40, 'player').setDisplaySize(150, 200).setAlpha(0.35).setTint(0x6b7280);
+    const ghost = this.add.image(W / 2, H / 2 - 30, 'player').setDisplaySize(140, 188).setAlpha(0.35).setTint(0x6b7280);
     this.tweens.add({ targets: ghost, alpha: 0.15, duration: 1800, yoyo: true, repeat: -1 });
 
     // 选一段符合代数的遗言

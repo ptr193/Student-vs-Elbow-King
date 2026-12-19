@@ -25,7 +25,7 @@ export function checkAchievements(scene, meta) {
   const r = meta.records || {};
   if (meta.clearedRuns > 0) add('first_victory');
   const kills = r.bossKills || {};
-  ['reader', 'timer', 'chalkboard', 'ranking', 'bulletin', 'tribunal'].forEach(id => {
+  ['reader', 'timer', 'chalkboard', 'ranking', 'bulletin', 'tribunal', 'divide'].forEach(id => {
     if (kills[id]) add('kill_' + id);
   });
   if ((meta.totalPoems || 0) >= 10) add('poet_10');
@@ -40,6 +40,9 @@ export function checkAchievements(scene, meta) {
   if (meta.bestTimeMs && meta.bestTimeMs <= 300000) add('speedrun_5min');
   if (meta.clearedRuns > 0 && (meta.deaths || 0) === 0) add('no_death_run');
   if ((meta.maxCycle || 1) >= 2) add('cycle_2');
+  if ((meta.maxCycle || 1) >= 3) add('cycle_3');
+  if ((meta.maxCycle || 1) >= 5) add('cycle_5');
+  if ((meta.maxCycle || 1) >= 7) add('cycle_7');
   if ((meta.maxCycle || 1) >= 8) add('cycle_8');
   if (meta.completed) add('game_complete');
   if (Object.keys(meta.codex?.npcs || {}).length >= 5) add('npc_all');

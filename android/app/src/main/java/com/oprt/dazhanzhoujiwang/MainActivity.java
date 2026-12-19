@@ -25,6 +25,19 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onBackPressed() {
+        // 安卓返回键：交给游戏内处理（暂停 / 返回主菜单）
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().evaluateJavascript(
+                    "window.dispatchEvent(new Event('nativeBack'))", null);
+                return;
+            }
+        } catch (Exception e) { /* ignore */ }
+        super.onBackPressed();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         hideSystemUI();
