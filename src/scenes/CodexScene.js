@@ -55,7 +55,7 @@ export class CodexScene extends Phaser.Scene {
       this.filterBtns.push(btn);
     });
 
-    this.artHint = this.add.text(1040, 130, '点击 BOSS 卡片查看高清立绘', textStyle(13, '#868e96')).setOrigin(0.5);
+    this.artHint = this.add.text(1040, 130, '点击卡片查看高清立绘（透明通道）', textStyle(13, '#868e96')).setOrigin(0.5);
     this.artModal = null;
     this.content = this.add.container(0, 0).setDepth(5);
     this._render(meta);
@@ -111,14 +111,18 @@ export class CodexScene extends Phaser.Scene {
       const x = 148 + col * 246;
       const y = 200 + row * 104;
       const box = this.add.rectangle(x, y, 226, 92, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const name = this.add.text(x, y - 30, e.unlocked ? e.name : '？？？？', textStyle(15, e.unlocked ? e.color : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
-      const desc = this.add.text(x, y + 4, e.unlocked ? e.desc : '尚未遭遇', textStyle(10, '#adb5bd', { align: 'center', wordWrap: { width: 204 } })).setOrigin(0.5);
+      // 有立绘缩略图时文字右移，避免与缩略图重叠
+      const artKey = e.isBoss ? 'art_boss_' + e.id : 'art_mon_' + e.id;
+      const hasArt = this.textures.exists(artKey);
+      const tx = hasArt ? x + 27 : x;
+      const name = this.add.text(tx, y - 30, e.unlocked ? e.name : '？？？？', textStyle(15, e.unlocked ? e.color : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
+      const desc = this.add.text(tx, y + 4, e.unlocked ? e.desc : '尚未遭遇', textStyle(10, '#adb5bd', { align: 'center', wordWrap: { width: hasArt ? 152 : 204, useAdvancedWrap: true } })).setOrigin(0.5);
       this.content.add([box, name, desc]);
       if (e.unlocked) {
         const stat = e.isBoss
           ? (e.defeated ? '已击败' : '未击败')
           : `遭遇 ${e.enc} 次 · 击败 ${e.defeated} 次`;
-        const st = this.add.text(x, y + 34, stat, textStyle(10, e.defeated ? '#69db7c' : '#868e96')).setOrigin(0.5);
+        const st = this.add.text(tx, y + 34, stat, textStyle(10, e.defeated ? '#69db7c' : '#868e96')).setOrigin(0.5);
         this.content.add(st);
       }
       const iconKey = e.unlocked ? 'k_icon_unlocked' : 'k_icon_locked';
@@ -127,15 +131,14 @@ export class CodexScene extends Phaser.Scene {
           .setTint(e.unlocked ? 0x69db7c : 0x5c6370);
         this.content.add(icon);
       }
-      // BOSS 高清立绘缩略图 + 点击查看大图
-      const artKey = e.isBoss ? 'art_boss_' + e.id : null;
-      if (e.isBoss && this.textures.exists(artKey)) {
-        const thumb = this.add.image(x - 84, y - 2, artKey).setDisplaySize(48, 48).setAlpha(e.unlocked ? 0.95 : 0.35);
+      // 高清立绘缩略图 + 点击查看大图（BOSS 用 JPG 立绘，怪物用透明 PNG）
+      if (hasArt) {
+        const thumb = this.add.image(x - 84, y - 2, artKey).setDisplaySize(52, 52).setAlpha(e.unlocked ? 0.96 : 0.3);
         this.content.add(thumb);
         if (e.unlocked) {
           box.setInteractive({ useHandCursor: true });
           box.on('pointerdown', () => this._showBossArt(e, artKey));
-          const badge = this.add.text(x - 84, y + 30, '立绘', textStyle(9, '#74c0fc')).setOrigin(0.5);
+          const badge = this.add.text(x - 84, y + 31, '立绘', textStyle(9, '#74c0fc')).setOrigin(0.5);
           this.content.add(badge);
         }
       }
@@ -148,14 +151,17 @@ export class CodexScene extends Phaser.Scene {
     const group = this.add.container(0, 0).setDepth(90);
     const overlay = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.82).setInteractive({ useHandCursor: true });
     const panel = this.add.image(W / 2, H / 2, 'ui_panel').setDisplaySize(640, 660);
+    const isAlpha = artKey.startsWith('art_mon_') || artKey.endsWith('_alpha');
+    // 透明 PNG 放在深色衬底上展示，JPG 立绘直接铺满
+    const stage = this.add.rectangle(W / 2, H / 2 - 6, 432, 432, isAlpha ? 0x0d1020 : 0x000000, isAlpha ? 0.85 : 0);
     const art = this.add.image(W / 2, H / 2 - 6, artKey).setDisplaySize(424, 424);
     const frame = this.add.rectangle(W / 2, H / 2 - 6, 432, 432).setStrokeStyle(3, 0xffd43b);
     const name = this.add.text(W / 2, 84, e.name, textStyle(28, e.color || '#ffd43b', { fontStyle: 'bold' })).setOrigin(0.5);
-    const desc = this.add.text(W / 2, H / 2 + 240, e.desc, textStyle(16, '#dee2e6', { align: 'center', wordWrap: { width: 540 } })).setOrigin(0.5);
+    const desc = this.add.text(W / 2, H / 2 + 240, e.desc, textStyle(16, '#dee2e6', { align: 'center', wordWrap: { width: 540, useAdvancedWrap: true } })).setOrigin(0.5);
     const hint = this.add.text(W / 2, H - 42, '点击任意处关闭', textStyle(14, '#868e96')).setOrigin(0.5);
     const close = () => { if (this.artModal) { this.artModal.destroy(true); this.artModal = null; } };
     overlay.on('pointerdown', close);
-    group.add([overlay, panel, art, frame, name, desc, hint]);
+    group.add([overlay, panel, stage, art, frame, name, desc, hint]);
     this.artModal = group;
   }
 
@@ -188,14 +194,26 @@ export class CodexScene extends Phaser.Scene {
       const unlocked = !!meta.codex.npcs[n.id];
       const rescued = (meta.companionBuffs?.[n.id] || 0) >= 1;
       const box = this.add.rectangle(x, y, 320, 156, 0x151a26, 0.9).setStrokeStyle(2, 0x2c3350);
-      const name = this.add.text(x, y - 54, unlocked ? `${n.name}（${n.gender}）` : '？？？？', textStyle(18, unlocked ? '#ffd43b' : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
-      const desc = this.add.text(x, y + 2, unlocked ? `${n.trait}\n${n.rescue}` : '尚未相遇', textStyle(12, '#adb5bd', { align: 'center', wordWrap: { width: 290 } })).setOrigin(0.5);
+      const artKey = 'art_npc_' + n.id;
+      const hasArt = this.textures.exists(artKey);
+      const tx = hasArt ? x + 50 : x;
+      const name = this.add.text(tx, y - 54, unlocked ? `${n.name}（${n.gender}）` : '？？？？', textStyle(18, unlocked ? '#ffd43b' : '#5c6370', { fontStyle: 'bold' })).setOrigin(0.5);
+      const desc = this.add.text(tx, y + 2, unlocked ? `${n.trait}\n${n.rescue}` : '尚未相遇', textStyle(12, '#adb5bd', { align: 'center', wordWrap: { width: hasArt ? 196 : 290, useAdvancedWrap: true } })).setOrigin(0.5);
       this.content.add([box, name, desc]);
+      if (hasArt) {
+        const thumb = this.add.image(x - 104, y + 4, artKey).setDisplaySize(92, 92).setAlpha(unlocked ? 0.96 : 0.25);
+        this.content.add(thumb);
+        if (unlocked) {
+          box.setInteractive({ useHandCursor: true });
+          box.on('pointerdown', () => this._showBossArt(
+            { name: `${n.name}（${n.gender}）`, color: '#ffd43b', desc: `${n.trait}\n${n.rescue}` }, artKey));
+        }
+      }
       if (unlocked) {
         let mark = rescued ? '已解救' : '已相遇';
         let color = rescued ? '#69db7c' : '#868e96';
         if (n.betray && rescued) { mark = '已解救 · 背刺 ✗'; color = '#ff6b6b'; }
-        const mk = this.add.text(x, y + 62, mark, textStyle(12, color, { fontStyle: 'bold' })).setOrigin(0.5);
+        const mk = this.add.text(tx, y + 62, mark, textStyle(12, color, { fontStyle: 'bold' })).setOrigin(0.5);
         this.content.add(mk);
       }
     });

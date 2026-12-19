@@ -181,11 +181,20 @@ export class HudScene extends Phaser.Scene {
       this.dialogueBox.setVisible(true);
       this.dlgName.setText(g.dialogue.name).setColor(g.dialogue.color || '#ffd43b');
       this.dlgText.setText(g.dialogue.text);
-      // 对话立绘映射
+      // 对话立绘映射（优先使用带 Alpha 通道的透明贴纸）
       const dn = g.dialogue.name;
-      let pKey = null;
-      if (dn === '肘击王') pKey = 'art_zjw';
-      else if (['起义军', '出发', '内心', '回忆', '虚影'].includes(dn)) pKey = 'art_hero';
+      const ALPHA_MAP = {
+        '肘击王': 'art_zjw_alpha',
+        '起义军': 'art_hero_alpha', '出发': 'art_hero_alpha', '内心': 'art_hero_alpha',
+        '回忆': 'art_hero_alpha', '虚影': 'art_hero_alpha',
+        '沉默者': 'art_npc_silent', '交易员': 'art_npc_trader', '尖子生': 'art_npc_top_student',
+        '旁观者': 'art_npc_bystander', '守望者': 'art_npc_watchman',
+      };
+      let pKey = ALPHA_MAP[dn] || null;
+      if (!pKey || !this.textures.exists(pKey)) {
+        // 回退到方形立绘 JPG
+        pKey = dn === '肘击王' ? 'art_zjw' : (['起义军', '出发', '内心', '回忆', '虚影'].includes(dn) ? 'art_hero' : null);
+      }
       if (pKey && this.textures.exists(pKey)) {
         this.dlgFrame.setVisible(true);
         this.dlgPortrait.setVisible(true).setTexture(pKey).clearTint();
